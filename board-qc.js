@@ -498,10 +498,14 @@
         }))
       }))
     };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    downloadVerificationFile('cage-connection-independent-verification.json',JSON.stringify(payload,null,2),'application/json');
+  }
+
+  function downloadVerificationFile(filename,contents,mime) {
+    const url = URL.createObjectURL(new Blob([contents],{type:mime}));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'cage-connection-independent-verification.json';
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -522,13 +526,56 @@
     return 'Full loop found. All saved links pass the available cast and rule checks.';
   }
 
+  function boardProofReport(structure, cast, generatedAt) {
+    const credits = cast.results.flatMap(link => link.checks);
+    const unresolved = credits.filter(check => ['review','unverified'].includes(check.status)).length;
+    const sourceMatches = credits.filter(check => check.published && check.source).length;
+    const playerSources = credits.filter(check => check.status === 'confirmed' && !check.published && check.source).length;
+    const gameMatches = credits.filter(check => check.status === 'matched').length;
+    const evidence = check => {
+      const source = creditSource(check.source);
+      if (!source) return '';
+      return ' <a href="'+esc(source)+'" rel="noreferrer">Source</a>';
+    };
+    const connections = cast.results.map((link,index) =>
+      '<section><h3>'+(index+1)+'. '+esc(link.label)+'</h3><ul>'+
+      link.checks.map(check => '<li><strong>'+esc(check.actor || '(missing actor)')+'</strong> in '+
+        esc(check.production || '(missing title)')+' · '+esc(check.detail)+evidence(check)+'</li>').join('')+
+      '</ul></section>').join('');
+    const findings = [...structure.issues.filter(issue => issue.title !== 'Circular connection(s)'),...structure.warnings];
+    const findingList = findings.length ? '<ul>'+findings.map(finding =>
+      '<li><strong>'+esc(finding.title)+'</strong> · '+esc(finding.detail)+'</li>').join('')+'</ul>'
+      : '<p>No additional findings from the board checks.</p>';
+    return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
+      '<title>Cage Connection Board Proof</title><style>'+
+      'body{max-width:840px;margin:2rem auto;padding:0 1rem;font:16px/1.5 system-ui;color:#2d2117;background:#fffdf7}'+
+      'h1,h2,h3{font-family:Georgia,serif;line-height:1.2}h1{color:#4e331a}a{color:#72511f}'+
+      'header,section{border:1px solid #d6bf91;padding:0.8rem 1rem;margin:0 0 0.7rem;border-radius:6px}'+
+      'p,ul{margin:.45rem 0}li{overflow-wrap:anywhere}@media print{body{max-width:none;margin:0;background:white}'+
+      'section{break-inside:avoid}}</style><main><header><h1>Cage Connection Board Proof</h1>'+
+      '<p>Saved board snapshot · '+esc(generatedAt)+'</p><p><strong>'+esc(boardVerdict(structure,cast))+'</strong></p>'+
+      '<p>'+structure.movies.length+' movies · '+structure.links.length+' connections · '+
+      structure.components.length+' groups · '+structure.ends.length+' endpoints</p>'+
+      '<p>'+sourceMatches+' published-source matches · '+playerSources+' player confirmations · '+
+      gameMatches+' game cast matches · '+unresolved+' credits needing review</p>'+
+      '<p>Game cast matches and player confirmations are shown alongside published evidence so the reader can assess each link.</p></header>'+
+      '<h2>Board findings</h2>'+findingList+'<h2>Connection evidence</h2>'+
+      (connections || '<p>No saved connections.</p>')+'</main></html>';
+  }
+
+  function downloadBoardProof() {
+    const generatedAt = new Date().toISOString();
+    const report = boardProofReport(scan(),verifyConnections(),generatedAt);
+    downloadVerificationFile('cage-connection-board-proof.html',report,'text/html;charset=utf-8');
+  }
+
   function show(scrollTop=0){
     const r=scan();
     const v=verifyConnections();
     if(overlay)overlay.remove();
     overlay=document.createElement('div');overlay.id='ccBoardQcOverlay';
     overlay.innerHTML='<section id="ccBoardQcDialog" role="dialog" aria-modal="true" aria-label="Verify the Entire Board">'+
-    '<div class="ccqc-top"><h2>VERIFY THE ENTIRE BOARD</h2><button type="button" data-qc-export>Export for Independent Verification</button><button type="button" data-qc-close>Close</button></div>'+
+    '<div class="ccqc-top"><h2>VERIFY THE ENTIRE BOARD</h2><button type="button" data-qc-export>Export for Independent Verification</button><button type="button" data-qc-proof>Download Board Proof</button><button type="button" data-qc-close>Close</button></div>'+
     '<div class="ccqc-stats">'+[['Connections',r.links.length],['Board movies',r.movies.length],['Chains / components',r.components.length],['Endpoints',r.ends.length]].map(a=>'<div class="ccqc-stat"><strong>'+a[1]+'</strong>'+a[0]+'</div>').join('')+'</div>'+
     '<p class="ccqc-muted">'+(confirmationRoom()?'New confirmations are shared with players in this room. Only the player who shared a confirmation can remove it.':'Confirmations are saved in this browser.')+'</p>'+
     '<p class="ccqc-verdict" role="status"><strong>'+esc(boardVerdict(r,v))+'</strong></p>'+
@@ -571,6 +618,7 @@
   document.addEventListener('click',e=>{
     if(!overlay)return;
     if(e.target.closest('[data-qc-export]')){exportIndependentVerification();return;}
+    if(e.target.closest('[data-qc-proof]')){downloadBoardProof();return;}
     const x=e.target.closest('[data-qc-close]'),f=e.target.closest('[data-qc-find]');
     const remove=e.target.closest('[data-qc-unconfirm]');
     const share=e.target.closest('[data-qc-share]');
