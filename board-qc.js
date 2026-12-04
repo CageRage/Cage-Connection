@@ -777,19 +777,30 @@
   const creditActorNorm=actor=>norm(canonicalCreditActor(actor));
   window.ccCanonicalActorName=canonicalCreditActor;
 
+  // Announced casting qualifies provisionally while a production is unreleased.
+  const announcedCastEvidence = [
+    {title:'Tangled Up in Blue',actors:['Quentin Tarantino','Sofia Boutella'],source:'https://www.screendaily.com/news/tangled-up-in-blue-starring-quentin-tarantino-and-kylie-minogue-starts-filming-in-wales/5218033.article'},
+    {title:'Lords of War',year:2027,actors:['Laura Harrier'],source:'https://www2.snd-films.aws.m6.fr/lineup.pdf#page=3'}
+  ];
+  function announcedCastSource(title,actor,year,mediaType) {
+    if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) return null;
+    return announcedCastEvidence.find(item=>norm(item.title)===norm(title) &&
+      (!item.year || !year || Number(year)===item.year) &&
+      item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))?.source || null;
+  }
+
   // These specific audit findings are inconclusive, not negative cast proofs.
-  // Announced casting is not proof of an appearance in a released production.
   const creditReviewEvidence = [
     {title:'Homicide: Life on the Street',actors:['Clearance Giddens','Clarence Giddens'],source:'https://en.wikipedia.org/wiki/Clearance_Giddens#Filmography',detail:'A general filmography lists the series, but the specific appearance is not established.'},
     {title:'Spider-Man: Beyond the Spider-Verse',actors:['Andy Samberg'],source:'https://www.sonypicturesanimation.com/index.php/projects/films/spider-man-beyond-spider-verse',detail:'The appearance in the sequel has not been established by the audit.'},
-    {title:'Tangled Up in Blue',actors:['Quentin Tarantino','Sofia Boutella'],source:'https://www.imdb.com/title/tt43610144/',detail:'Announced casting is not a verified released performance.'},
-    {title:'Lords of War',actors:['Laura Harrier'],source:'https://www2.snd-films.aws.m6.fr/lineup.pdf#page=3',detail:'Announced casting is not a verified released performance.'},
     {title:'Ghost Rider: Spirit of Vengeance',actors:['Michael Pennington'],source:'https://www.imdb.com/title/tt1071875/fullcredits/',detail:'The cast record checked in the audit does not establish this appearance.'}
   ];
   const creditNeedsReview=(title,actor)=>creditReviewEvidence.find(item=>norm(item.title)===norm(title)&&item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))||null;
   window.ccRefereeCreditNeedsReview=creditNeedsReview;
   function publishedCreditSource(title, actor, year, mediaType) {
     if(creditNeedsReview(title,actor))return null;
+    const announced=announcedCastSource(title,actor,year,mediaType);
+    if(announced)return announced;
     if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) {
       if (!['tv','series','tv series','television','tvseries','show'].includes(String(mediaType).toLowerCase())) return null;
       return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && (!year||item.years.includes(Number(year))) && item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))?.source || null;
@@ -879,11 +890,14 @@
             detail:shared?'Manually confirmed · Shared in this room':'Manually confirmed · This browser'};
           return {...result,key,status:'review',detail:hold.detail,reviewSource:hold.source};
         }
-        const publishedSource = publishedCreditSource(x.production,x.actor,
-          isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year,
-          isBridgeCredit ? c.bridgeMediaType : null);
-        if (publishedSource) return {...result,status:'confirmed',source:publishedSource,
-          published:true,detail:'Confirmed by a published cast source'};
+        const year=isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year;
+        const mediaType=isBridgeCredit ? c.bridgeMediaType : null;
+        const publishedSource = publishedCreditSource(x.production,x.actor,year,mediaType);
+        if (publishedSource) {
+          const provisional=Boolean(announcedCastSource(x.production,x.actor,year,mediaType));
+          return {...result,status:'confirmed',source:publishedSource,published:true,provisional,
+            detail:provisional?'Provisional · Announced cast. Review if casting changes.':'Confirmed by a published cast source'};
+        }
         const credit={title:x.production,actor:x.actor,
           year:isBridgeCredit?c.bridgeYear:byId.get(String(slot===0?c.aId:c.bId))?.year,
           type:isBridgeCredit?c.bridgeMediaType:undefined};
@@ -1099,6 +1113,8 @@
     const badConnector = cast.results.some(link => link.checks.some(check => check.production === 'Game rule'));
     if (otherIssues.length || badConnector) return 'Full loop found. Resolve the rule findings before claiming a win.';
     if (cast.review || cast.unverified) return 'Full loop found. Win unverified: cast credits still need review.';
+    if (cast.results.some(link=>link.checks.some(check=>check.provisional)))
+      return 'Full loop found. The board meets the rules with provisional cast credits for unreleased films.';
     return 'Full loop found. All saved links pass the available cast and rule checks.';
   }
 
@@ -1163,7 +1179,9 @@
     '<div class="ccqc-stats">'+[['Cast data matches',v.matched],['Source-confirmed links',v.confirmed],['Needs review',v.review],['Unverified',v.unverified]].map(a=>'<div class="ccqc-stat"><strong>'+a[1]+'</strong>'+esc(a[0])+'</div>').join('')+'</div>'+
     (v.results.length?v.results.filter(x=>x.status!=='matched').map(x=>issueHtml({
       title:({review:'Review cast',unverified:'Unverified cast',confirmed:'Source-confirmed'})[x.status]+': '+x.label,
-      detail:'',targets:x.targets,credits:x.checks.filter(c=>c.status!=='matched').map(creditHtml).join('')
+      detail:'',targets:x.targets,credits:x.checks.filter(c=>c.status!=='matched').map(creditHtml).join('')+
+        ((x.status!=='confirmed'||x.checks.some(check=>check.provisional))&&typeof editConnection==='function'
+          ? '<button type="button" data-qc-edit="'+esc(x.id)+'">Edit connection</button>' : '')
     },x.status==='unverified'?'warn':'issue')).join('') || '<p class="ccqc-ok">All saved actor appearances match available cast records.</p>':'<p>No saved connections to check.</p>')+
     '<h3>Findings ('+r.issues.length+')</h3>'+(r.issues.length?r.issues.map(x=>issueHtml(x,'issue')).join(''):'<p class="ccqc-ok">No structural or exact-actor reuse findings. Cast results are listed above.</p>')+
     '<h3>Review warnings ('+r.warnings.length+')</h3>'+(r.warnings.length?r.warnings.map(x=>issueHtml(x,'warn')).join(''):'<p class="ccqc-ok">No additional rule warnings. Review the cast results above for unresolved credits.</p>')+
@@ -1196,6 +1214,13 @@
     if(!overlay)return;
     if(e.target.closest('[data-qc-export]')){exportIndependentVerification();return;}
     if(e.target.closest('[data-qc-proof]')){downloadBoardProof();return;}
+    const edit=e.target.closest('[data-qc-edit]');
+    if(edit&&overlay.contains(edit)&&typeof editConnection==='function'){
+      const id=edit.dataset.qcEdit;
+      overlay.remove();overlay=null;
+      void editConnection(id);
+      return;
+    }
     const x=e.target.closest('[data-qc-close]'),f=e.target.closest('[data-qc-find]');
     const remove=e.target.closest('[data-qc-unconfirm]');
     const share=e.target.closest('[data-qc-share]');
