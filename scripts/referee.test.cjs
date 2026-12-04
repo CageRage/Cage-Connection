@@ -71,3 +71,13 @@ test('unavailable room confirmation storage is nonblocking and does not repeated
  for(let i=0;i<10;i++){const credit={title:'Test',actor:'Actor '+i};assert.equal(await w.ccRefereeReadSharedCredit(credit,link,0),null);assert.equal(await w.ccRefereeSaveSharedCredit(credit,'https://example.com/cast',()=>true,link,0),false);}
  assert.equal(reads,1);assert.equal(writes,0);
 });
+
+test('audit aliases resolve without changing saved spelling and inconclusive credits remain flagged',()=>{
+ const c=context();vm.runInContext(read('board-qc.js'),c);const w=c.window;
+ assert.ok(w.ccPublishedCreditSource('Longlegs','Makia Monroe',2024));
+ assert.equal(w.ccCanonicalActorName('Jessica Beil'),'Jessica Biel');
+ assert.ok(w.ccRefereeCreditNeedsReview('Tangled Up in Blue','Quinten Tarantino'));
+ assert.ok(w.ccRefereeCreditNeedsReview('Lords of War','Laura Harrier'));
+ assert.ok(w.ccRefereeCreditNeedsReview('Ghost Rider: Spirit of Vengeance','Michael Pennington'));
+ assert.equal(w.ccRefereeCreditNeedsReview('The Iron Lady','Michael Pennington'),null);
+});
