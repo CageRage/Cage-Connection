@@ -118,8 +118,12 @@ test('audit aliases resolve without changing saved spelling and inconclusive cre
  const c=context();vm.runInContext(read('board-qc.js'),c);const w=c.window;
  assert.ok(w.ccPublishedCreditSource('Longlegs','Makia Monroe',2024));
  assert.equal(w.ccCanonicalActorName('Jessica Beil'),'Jessica Biel');
- assert.ok(w.ccRefereeCreditNeedsReview('Tangled Up in Blue','Quinten Tarantino'));
- assert.ok(w.ccRefereeCreditNeedsReview('Lords of War','Laura Harrier'));
+ assert.equal(w.ccRefereeCreditNeedsReview('Tangled Up in Blue','Quinten Tarantino'),null);
+ assert.match(w.ccPublishedCreditSource('Tangled Up in Blue','Quinten Tarantino'),/screendaily/);
+ assert.match(w.ccPublishedCreditSource('Lords of War','Laura Harrier',2027,'film'),/snd-films/);
+ assert.equal(w.ccPublishedCreditSource('Lords of War','Laura Harrier',2020,'film'),null);
+ assert.equal(w.ccPublishedCreditSource('Lords of War','Laura Harrier',2027,'series'),null);
+ assert.ok(w.ccRefereeCreditNeedsReview('Spider-Man: Beyond the Spider-Verse','Andy Samberg'));
  assert.ok(w.ccRefereeCreditNeedsReview('Ghost Rider: Spirit of Vengeance','Michael Pennington'));
  assert.equal(w.ccRefereeCreditNeedsReview('The Iron Lady','Michael Pennington'),null);
 });
