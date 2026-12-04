@@ -1,5 +1,4 @@
-/* On-demand internet follow-up for unresolved Board QC cast credits.
-   Reads public Wikipedia pages only. Never edits game, turns, scoring or room state. */
+/* Public cast research for Board QC and the background referee. */
 (function () {
   'use strict';
   const api='https://en.wikipedia.org/w/api.php';
@@ -66,6 +65,25 @@
   // TVmaze supplies episode/series cast evidence independent of Wikipedia.
   // Require exact show title, disambiguating year when supplied, and explicit cast membership.
   const tvCache=new Map();
+  const tvGuestCache=new Map();
+  async function tvRequest(path){
+    const response=await fetch('https://api.tvmaze.com'+path,{credentials:'omit',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error('TVmaze lookup failed');
+    return response.json();
+  }
+  async function tvGuestEpisodes(actor){
+    const name=norm(actor);
+    if(!tvGuestCache.has(name))tvGuestCache.set(name,(async()=>{
+      const people=await tvRequest('/search/people?q='+encodeURIComponent(actor));
+      const matches=people.filter(item=>norm(item.person?.name)===name&&Number.isSafeInteger(item.person?.id));
+      if(matches.length!==1)return [];
+      const credits=await tvRequest('/people/'+matches[0].person.id+'/guestcastcredits?embed=episode');
+      return credits.map(credit=>credit._embedded?.episode?.id).filter(Number.isSafeInteger);
+    })());
+    try{return await tvGuestCache.get(name);}
+    catch{tvGuestCache.delete(name);return [];}
+    finally{if(tvGuestCache.size>128)tvGuestCache.delete(tvGuestCache.keys().next().value);}
+  }
   async function tvCredit(title,actor,year){
     const key=JSON.stringify([norm(title),year??null]);
     if(!tvCache.has(key)){
@@ -77,13 +95,22 @@
         const show=matches[0];
         const castResponse=await fetch('https://api.tvmaze.com/shows/'+Number(show.id)+'/cast',{credentials:'omit',signal:AbortSignal.timeout(10000)});
         if(!castResponse.ok)return null;
-        return {cast:await castResponse.json(),url:'https://www.tvmaze.com/shows/'+Number(show.id)+'/cast'};
+        return {id:Number(show.id),cast:await castResponse.json(),url:'https://www.tvmaze.com/shows/'+Number(show.id)+'/cast'};
       })().catch(()=>null));
     }
     const result=await tvCache.get(key);
     if(!result)tvCache.delete(key);
     if(tvCache.size>128)tvCache.delete(tvCache.keys().next().value);
-    return result?.cast.some(x=>norm(x.person?.name)===norm(actor)) ? result.url : null;
+    if(!result)return null;
+    if(result.cast.some(x=>norm(x.person?.name)===norm(actor)))return result.url;
+    const guestEpisodes=new Set(await tvGuestEpisodes(actor));
+    if(!guestEpisodes.size)return null;
+    try{
+      const episodes=await tvRequest('/shows/'+result.id+'/episodes');
+      const appearance=episodes.find(episode=>guestEpisodes.has(episode.id)&&
+        /^\d{4}-\d{2}-\d{2}$/.test(episode.airdate||'')&&episode.airdate<=new Date().toISOString().slice(0,10));
+      return appearance?'https://api.tvmaze.com/episodes/'+appearance.id+'/guestcast':null;
+    }catch{return null;}
   }
   // Wikidata is a secondary film source, not proof that absent credits are invalid.
   // Use only a unique exact-title film with a referenced explicit cast claim.
