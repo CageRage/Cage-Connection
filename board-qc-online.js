@@ -63,18 +63,89 @@
       return norm(credited)===name;
     });
   }
+  // TVmaze supplies episode/series cast evidence independent of Wikipedia.
+  // Require exact show title, disambiguating year when supplied, and explicit cast membership.
+  const tvCache=new Map();
+  async function tvCredit(title,actor,year){
+    const key=JSON.stringify([norm(title),year??null]);
+    if(!tvCache.has(key)){
+      tvCache.set(key,(async()=>{
+        const response=await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title),{credentials:'omit',signal:AbortSignal.timeout(10000)});
+        if(!response.ok)return null;
+        const matches=(await response.json()).map(x=>x.show).filter(x=>norm(x.name)===norm(title)&&(!year||Number(String(x.premiered||'').slice(0,4))===Number(year)));
+        if(matches.length!==1)return null;
+        const show=matches[0];
+        const castResponse=await fetch('https://api.tvmaze.com/shows/'+Number(show.id)+'/cast',{credentials:'omit',signal:AbortSignal.timeout(10000)});
+        if(!castResponse.ok)return null;
+        return {cast:await castResponse.json(),url:'https://www.tvmaze.com/shows/'+Number(show.id)+'/cast'};
+      })().catch(()=>null));
+    }
+    const result=await tvCache.get(key);
+    if(!result)tvCache.delete(key);
+    if(tvCache.size>128)tvCache.delete(tvCache.keys().next().value);
+    return result?.cast.some(x=>norm(x.person?.name)===norm(actor)) ? result.url : null;
+  }
+  // Wikidata is a secondary film source, not proof that absent credits are invalid.
+  // Use only a unique exact-title film with a referenced explicit cast claim.
+  const wdCache=new Map();
+  async function wdRequest(params){
+    const q=new URLSearchParams({format:'json',origin:'*',...params});
+    const response=await fetch('https://www.wikidata.org/w/api.php?'+q,{credentials:'omit',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error('Wikidata lookup failed');
+    const data=await response.json();
+    if(data.error)throw Error('Wikidata lookup failed');
+    return data;
+  }
+  const wdValues=(entity,property)=>(entity?.claims?.[property]||[]).filter(c=>c.rank!=='deprecated').map(c=>c.mainsnak?.datavalue?.value);
+  const wdNames=entity=>[entity?.labels?.en?.value,...(entity?.aliases?.en||[]).map(x=>x.value)].filter(Boolean);
+  async function wdFilm(title,year){
+    const key=JSON.stringify([norm(title),year??null]);
+    if(!wdCache.has(key))wdCache.set(key,(async()=>{
+      const search=await wdRequest({action:'wbsearchentities',language:'en',type:'item',search:title,limit:'20'});
+      // A truncated candidate list cannot establish uniqueness.
+      if(search['search-continue']!==undefined)return null;
+      const ids=(search.search||[]).map(x=>x.id).filter(x=>/^Q\d+$/.test(x));
+      if(!ids.length)return null;
+      const data=await wdRequest({action:'wbgetentities',ids:ids.join('|'),languages:'en',props:'labels|aliases|claims'});
+      const matches=Object.values(data.entities||{}).filter(e=>wdNames(e).some(n=>norm(n)===norm(title))&&
+        wdValues(e,'P31').some(x=>x?.id==='Q11424')&&
+        (!year||wdValues(e,'P577').some(x=>Number(String(x?.time||'').slice(1,5))===Number(year))));
+      if(matches.length!==1)return null;
+      return matches[0];
+    })().catch(()=>null));
+    const film=await wdCache.get(key);
+    if(!film)wdCache.delete(key);
+    if(wdCache.size>128)wdCache.delete(wdCache.keys().next().value);
+    return film;
+  }
+  async function wdCredit(title,actor,year){
+    try{
+      const film=await wdFilm(title,year);
+      if(!film)return null;
+      const claims=(film.claims?.P161||[]).filter(c=>c.rank!=='deprecated'&&c.references?.some(r=>Object.keys(r.snaks||{}).some(p=>p==='P248'||p==='P854')));
+      const ids=[...new Set(claims.map(c=>c.mainsnak?.datavalue?.value?.id).filter(x=>/^Q\d+$/.test(x)))];
+      for(let i=0;i<ids.length;i+=40){
+        const data=await wdRequest({action:'wbgetentities',ids:ids.slice(i,i+40).join('|'),languages:'en',props:'labels|aliases'});
+        for(const person of Object.values(data.entities||{})){
+          if(norm(person.labels?.en?.value)!==norm(actor))continue;
+          const claim=claims.find(c=>c.mainsnak?.datavalue?.value?.id===person.id);
+          if(claim?.id)return 'https://www.wikidata.org/wiki/'+film.id+'#'+encodeURIComponent(claim.id);
+        }
+      }
+    }catch{}
+    return null;
+  }
   const liveSources = new Map();
   window.ccLookupLiveCastCredit = async ({title,actor,year,type}) => {
-    if (!title || !actor || (type && !['film','movie'].includes(String(type).toLowerCase()))) return null;
+    if (!title || !actor) return null;
+    if(type && ['tv','series','tv series','television','tvseries','show'].includes(String(type).toLowerCase()))return tvCredit(title,actor,year);
+    if(type && !['film','movie'].includes(String(type).toLowerCase()))return null;
     const page = await sourceFor(title,liveSources);
     if (liveSources.size > 128) liveSources.delete(liveSources.keys().next().value);
-    if (page.status !== 'source') {
-      liveSources.delete(norm(title));
-      return null;
-    }
-    // Saved years require a matching dated article. Leave uncertain identity open.
-    if (year && !new RegExp('\\('+Number(year)+'(?: |\\))').test(page.title)) return null;
-    return hasCastCredit(page.cast,actor) ? page.url : null;
+    if (page.status !== 'source') liveSources.delete(norm(title));
+    const dated=!year||new RegExp('\\('+Number(year)+'(?: |\\))').test(page.title||'');
+    if(page.status==='source'&&dated&&hasCastCredit(page.cast,actor))return page.url;
+    return wdCredit(title,actor,year);
   };
 
   let activeHolder=null;

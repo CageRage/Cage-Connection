@@ -245,7 +245,46 @@
     }
     return credits;
   }
+  // Reuse the existing room confirmation schema and membership rules.
+  // Automatic evidence uses its own key namespace, never overwrites a manual attestation.
+  let autoRoomRef=null, autoRoomCredits=null;
+  function automaticCreditKey(credit,link,slot) {
+    // Do not reuse an undated or untyped production across different links.
+    return JSON.stringify(['auto-cast-v2',credit.title,credit.actor,credit.year??null,credit.type??null,
+      credit.year&&credit.type ? null : [link?.id,link?.aId,link?.bId,link?.editVersion??0,slot,link?.bridgeProductionId??null]]);
+  }
+  function automaticRoomContext() {
+    const room=confirmationRoom();
+    if (!room) { autoRoomRef=null; autoRoomCredits=null; return null; }
+    if (autoRoomRef!==room.ref || !autoRoomCredits) {
+      autoRoomRef=room.ref;
+      // An unavailable room must not cause hundreds of repeated reads or writes.
+      autoRoomCredits=loadSharedCredits(room).catch(()=>null);
+    }
+    return {room,credits:autoRoomCredits};
+  }
+  window.ccRefereeReadSharedCredit=async (credit,link,slot)=>{
+    const context=automaticRoomContext();
+    if(!context)return null;
+    const credits=await context.credits;
+    return confirmationRoom()?.ref===context.room.ref ? credits?.get(automaticCreditKey(credit,link,slot))?.source||null : null;
+  };
+  window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent,link,slot)=>{
+    const context=automaticRoomContext();
+    source=creditSource(source);
+    if(!context||!source||!isCurrent())return false;
+    const key=automaticCreditKey(credit,link,slot),credits=await context.credits;
+    if(!credits||confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
+    if(credits.has(key))return true;
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+    const entryId=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+    if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
+    await withFirebaseTimeout(context.room.ref.child('qcCreditConfirmations').child(context.room.uid).child(entryId).set({key,source}));
+    credits.set(key,{source,entryId,own:true});
+    return true;
+  };
   async function openQc() {
+    window.ccRefereeObserveBoard?.();
     const request=++openRequest,room=confirmationRoom();
     let credits=new Map(),status='';
     if(room){
@@ -255,6 +294,7 @@
     if(request!==openRequest||(room?.ref!==confirmationRoom()?.ref))return;
     sharedRoom=room;
     sharedCredits=credits;
+    if(room&&autoRoomRef===room.ref&&!status)autoRoomCredits=Promise.resolve(credits);
     sharedStatus=status;
     show();
   }
@@ -282,11 +322,482 @@
       source:'https://www.avatar.com/movies/avatar-the-way-of-water' }
   ];
 
+  // Source-backed evidence imported from the December board audit. No room data is changed.
+  publishedCastEvidence.push(...[
+  {
+    "title": "Swing Vote",
+    "year": 2008,
+    "actors": [
+      "Nathan Lane"
+    ],
+    "source": "https://d23.com/a-to-z/swing-vote-film/",
+    "requireYear": false
+  },
+  {
+    "title": "Swing Vote",
+    "year": 2008,
+    "actors": [
+      "Amber Midthunder"
+    ],
+    "source": "https://www.moviefone.com/movie/swing-vote/30067/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Dream Scenario",
+    "year": 2023,
+    "actors": [
+      "Amber Midthunder"
+    ],
+    "source": "https://frenetic.ch/media/films/1263/pro/DREAM-SCENARIO-presskit-de.pdf#page=15",
+    "requireYear": false
+  },
+  {
+    "title": "Django Unchained",
+    "year": 2012,
+    "actors": [
+      "Michael Parks"
+    ],
+    "source": "https://digitalcollections.oscars.org/digital/api/collection/p15759coll9/id/6759/download#page=1",
+    "requireYear": false
+  },
+  {
+    "title": "Astronaut",
+    "year": 2019,
+    "actors": [
+      "Colm Feore",
+      "Lyriq Bent"
+    ],
+    "source": "https://tv.apple.com/us/movie/astronaut/umc.cmc.44ydyzwu382uo228mclq73795",
+    "requireYear": false
+  },
+  {
+    "title": "The Iron Lady",
+    "year": 2011,
+    "actors": [
+      "Michael Pennington"
+    ],
+    "source": "https://digitalcollections.oscars.org/digital/api/collection/p15759coll9/id/6744/download#page=35",
+    "requireYear": false
+  },
+  {
+    "title": "The Iron Lady",
+    "year": 2011,
+    "actors": [
+      "Meryl Streep"
+    ],
+    "source": "https://www.bfi.org.uk/film/bd4e01d3-8956-5f47-a84c-54ad01a7a554/the-iron-lady",
+    "requireYear": false
+  },
+  {
+    "title": "Cafe Society",
+    "year": 1995,
+    "actors": [
+      "Lara Flynn Boyle",
+      "John Spencer"
+    ],
+    "source": "https://www.quinzaine-cineastes.fr/en/film/cafe-society",
+    "requireYear": true
+  },
+  {
+    "title": "Corner Gas: The Movie",
+    "year": 2014,
+    "actors": [
+      "Will Sasso"
+    ],
+    "source": "https://www.primevideo.com/detail/0O7269EPRFJ4U38LOJ9DP0RWLR",
+    "requireYear": false
+  },
+  {
+    "title": "Suicide Squad",
+    "year": 2016,
+    "actors": [
+      "Alain Moussi"
+    ],
+    "source": "https://www.femalefirst.co.uk/movies/alain-moussi-exclusive-interview-fitness-career-new-movie-jiu-jitsu-1272498.html",
+    "requireYear": false
+  },
+  {
+    "title": "They All Laughed",
+    "year": 1981,
+    "actors": [
+      "Tzi Ma"
+    ],
+    "source": "https://watch.plex.tv/en-GB/movie/they-all-laughed/credits",
+    "requireYear": false
+  },
+  {
+    "title": "Wrestling Ernest Hemingway",
+    "year": 1993,
+    "actors": [
+      "Adam Arkin"
+    ],
+    "source": "https://pro.imdb.com/title/tt0108596/",
+    "requireYear": false
+  },
+  {
+    "title": "World Trade Center",
+    "year": 2006,
+    "actors": [
+      "Jay Acovone"
+    ],
+    "source": "https://www.vollfilm.com/jay-acovone",
+    "requireYear": false
+  },
+  {
+    "title": "Hot Shots! Part Deux",
+    "year": 1993,
+    "actors": [
+      "Aaron Eckhart"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Aaron_Eckhart#Film",
+    "requireYear": false
+  },
+  {
+    "title": "The Dark Knight Rises",
+    "year": 2012,
+    "actors": [
+      "Ronnie Gene Blevins"
+    ],
+    "source": "https://www.imdb.com/title/tt1345836/characters/nm1237235/",
+    "requireYear": false
+  },
+  {
+    "title": "Distorted",
+    "year": 2018,
+    "actors": [
+      "Vicellous Shannon",
+      "Vicellous Reon Shannon"
+    ],
+    "source": "https://entities.oclc.org/worldcat/entity/E39PBJppGh3qw7Cgx9HVyhbcfq.html",
+    "requireYear": false
+  },
+  {
+    "title": "Ocean's 12",
+    "year": 2004,
+    "actors": [
+      "Mini Andén"
+    ],
+    "source": "https://www.imdb.com/title/tt0349903/characters/nm1068565/",
+    "requireYear": false
+  },
+  {
+    "title": "Ocean's Twelve",
+    "year": 2004,
+    "actors": [
+      "Mini Andén"
+    ],
+    "source": "https://www.imdb.com/title/tt0349903/characters/nm1068565/",
+    "requireYear": false
+  },
+  {
+    "title": "Miracle Mile",
+    "year": 1988,
+    "actors": [
+      "Diane Delano"
+    ],
+    "source": "https://www.imdb.com/title/tt0097889/fullcredits",
+    "requireYear": false
+  },
+  {
+    "title": "Rage",
+    "year": 2014,
+    "actors": [
+      "Pasha D. Lychnikoff"
+    ],
+    "source": "https://www.cinema.com/film/13380/rage/cast.phtml",
+    "requireYear": true
+  },
+  {
+    "title": "Dr. T & the Women",
+    "year": 2000,
+    "actors": [
+      "Tina Parker"
+    ],
+    "source": "https://cinema.com/film/4356/dr-t-and-the-women/cast.phtml",
+    "requireYear": false
+  },
+  {
+    "title": "Local Color",
+    "year": 2006,
+    "actors": [
+      "Ron Perlman",
+      "Ron Pearlman"
+    ],
+    "source": "https://pro.imdb.com/title/tt0472126/",
+    "requireYear": true
+  },
+  {
+    "title": "Kick-Ass",
+    "year": 2010,
+    "actors": [
+      "Aaron Taylor Johnson"
+    ],
+    "source": "https://lionsgatelimited.com/products/kick-ass-4k-steelbook?variant=42900244234351",
+    "requireYear": false
+  },
+  {
+    "title": "Anna Karenina",
+    "year": 2012,
+    "actors": [
+      "Bill Skarsgård"
+    ],
+    "source": "https://www.imdb.com/title/tt1781769/fullcredits/",
+    "requireYear": true
+  },
+  {
+    "title": "Sympathy for the Devil",
+    "year": 2023,
+    "actors": [
+      "Kaiwi Lyman",
+      "Kaiwi Lyman-Mersereau"
+    ],
+    "source": "https://fmdb.mov/en/people/968742-kaiwi-lyman",
+    "requireYear": false
+  },
+  {
+    "title": "Bullet to the Head",
+    "year": 2012,
+    "actors": [
+      "Dana Gourrier"
+    ],
+    "source": "https://www.tvguide.com/movies/bullet-to-the-head/cast/2000161753/",
+    "requireYear": false
+  },
+  {
+    "title": "Funny People",
+    "year": 2009,
+    "actors": [
+      "Sarah Silverman"
+    ],
+    "source": "https://www.metacritic.com/movie/funny-people/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "The Girl with the Dragon Tattoo",
+    "year": 2011,
+    "actors": [
+      "Julian Sands"
+    ],
+    "source": "https://www.rottentomatoes.com/m/the_girl_with_the_dragon_tattoo/cast-and-crew",
+    "requireYear": true
+  },
+  {
+    "title": "The Sorcerer's Apprentice",
+    "year": 2010,
+    "actors": [
+      "Joe Lisi"
+    ],
+    "source": "https://www.moviefone.com/movie/the-sorcerers-apprentice/37197/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Two Jacks",
+    "year": 2012,
+    "actors": [
+      "David Lipper"
+    ],
+    "source": "https://davidlipper.com/about-david/resume/",
+    "requireYear": false
+  },
+  {
+    "title": "Beverly Hills Cop: Axel F",
+    "year": 2024,
+    "actors": [
+      "Christopher Matthew Cook"
+    ],
+    "source": "https://filmlovr.com/films/beverly-hills-cop-axel-f",
+    "requireYear": false
+  },
+  {
+    "title": "Adaptation",
+    "year": 2002,
+    "actors": [
+      "John Malkovich"
+    ],
+    "source": "https://bfidatadigipres.github.io/big%20screen%20classics/2024/02/02/adaptation/",
+    "requireYear": false
+  },
+  {
+    "title": "Honeymoon in Vegas",
+    "year": 1992,
+    "actors": [
+      "James Caan"
+    ],
+    "source": "https://catalog.afi.com/Film/59271-HONEYMOON-IN-VEGAS",
+    "requireYear": false
+  },
+  {
+    "title": "Mickey Blue Eyes",
+    "year": 1999,
+    "actors": [
+      "James Caan",
+      "Mark Margolis"
+    ],
+    "source": "https://www.tvguide.com/movies/mickey-blue-eyes/cast/2030134348/",
+    "requireYear": false
+  },
+  {
+    "title": "The Cotton Club",
+    "year": 1984,
+    "actors": [
+      "Mark Margolis"
+    ],
+    "source": "https://www.imdb.com/title/tt0087089/fullcredits/",
+    "requireYear": false
+  },
+  {
+    "title": "Red Rock West",
+    "year": 1993,
+    "actors": [
+      "Lara Flynn Boyle"
+    ],
+    "source": "https://www.fandango.com/red-rock-west-56576/cast-and-crew",
+    "requireYear": false
+  },
+  {
+    "title": "The Rock",
+    "year": 1996,
+    "actors": [
+      "John Spencer"
+    ],
+    "source": "https://www.metacritic.com/movie/the-rock/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Reagan",
+    "year": 2024,
+    "actors": [
+      "Mena Suvari",
+      "Nick Searcy"
+    ],
+    "source": "https://cinema.com/film/22524/reagan/cast.phtml",
+    "requireYear": false
+  },
+  {
+    "title": "The Old Way",
+    "year": 2023,
+    "actors": [
+      "Nick Searcy"
+    ],
+    "source": "https://www.fandango.com/the-old-way-2023-230506/cast-and-crew",
+    "requireYear": false
+  },
+  {
+    "title": "Sonny",
+    "year": 2002,
+    "actors": [
+      "Mena Suvari"
+    ],
+    "source": "https://catalog.afi.com/Catalog/MovieDetails/62571",
+    "requireYear": false
+  },
+  {
+    "title": "Dog Eat Dog",
+    "year": 2016,
+    "actors": [
+      "Omar Dorsey"
+    ],
+    "source": "https://www.tvguide.com/movies/dog-eat-dog/cast/2030162698/",
+    "requireYear": false
+  },
+  {
+    "title": "Django Unchained",
+    "year": 2012,
+    "actors": [
+      "Omar Dorsey"
+    ],
+    "source": "https://wiki.tarantino.info/index.php/Django_Unchained/CastCredits",
+    "requireYear": false
+  },
+  {
+    "title": "Grindhouse",
+    "year": 2007,
+    "actors": [
+      "Michael Parks"
+    ],
+    "source": "https://www.theguardian.com/film/2017/may/19/michael-park-obituary",
+    "requireYear": false
+  },
+  {
+    "title": "Snake Eyes",
+    "year": 1998,
+    "actors": [
+      "Kevin Dunn"
+    ],
+    "source": "https://www.paramountmovies.com/movies/snake-eyes",
+    "requireYear": true
+  },
+  {
+    "title": "Mississippi Burning",
+    "year": 1988,
+    "actors": [
+      "Kevin Dunn",
+      "Willem Dafoe"
+    ],
+    "source": "https://catalog.afi.com/Film/58849-MISSISSIPPI-BURNING",
+    "requireYear": false
+  },
+  {
+    "title": "Astro Boy",
+    "year": 2009,
+    "actors": [
+      "Nathan Lane"
+    ],
+    "source": "https://www.hkexnews.hk/listedco/listconews/sehk/2008/0728/ltn20080728204.pdf#page=18",
+    "requireYear": true
+  },
+  {
+    "title": "Grindhouse",
+    "year": 2007,
+    "actors": [
+      "Quentin Tarantino",
+      "Quinten Tarantino"
+    ],
+    "source": "https://www.imdb.com/title/tt0462322/characters/nm0000233/",
+    "requireYear": false
+  }
+]);
+
+  publishedCastEvidence.push({title:'Girl, Interrupted',year:1999,actors:['KaDee Strickland'],source:'https://www.imdb.com/title/tt0172493/characters/nm0834380/'});
+  // Television evidence is kept separate from same-named films.
+  const televisionCastEvidence = [
+    {title:'Twin Peaks',years:[1990],actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
+    {title:'Westworld',years:[2016],actors:['Kaiwi Lyman','Kaiwi Lyman-Mersereau'],source:'https://www.tvguide.com/celebrities/kaiwi-lyman/credits/3030533888/'}
+  ];
+  // Explicit name aliases only; do not automatically accept fuzzy matches.
+  const creditActorAliases = new Map([
+    ['makia monroe','Maika Monroe'],['jessica beil','Jessica Biel'],['emillio estevez','Emilio Estevez'],
+    ['wes bently','Wes Bentley'],['shirley macclaine','Shirley MacLaine'],['lilli tomlin','Lily Tomlin'],
+    ['ron pearlman','Ron Perlman'],['danny aliello','Danny Aiello'],['faye dunnaway','Faye Dunaway'],
+    ['jeremy previn','Jeremy Piven'],['andy garica','Andy Garcia'],['oscar issac','Oscar Isaac'],
+    ['christain bale','Christian Bale'],['brenden gleeson','Brendan Gleeson'],
+    ['quinten tarantino','Quentin Tarantino'],['penelope mitchel','Penelope Mitchell'],['julee cruz','Julee Cruise']
+  ]);
+  const canonicalCreditActor=actor=>creditActorAliases.get(norm(actor))||actor;
+  const creditActorNorm=actor=>norm(canonicalCreditActor(actor));
+  window.ccCanonicalActorName=canonicalCreditActor;
+
+  // These specific audit findings are inconclusive, not negative cast proofs.
+  // Announced casting is not proof of an appearance in a released production.
+  const creditReviewEvidence = [
+    {title:'Homicide: Life on the Street',actors:['Clearance Giddens','Clarence Giddens'],source:'https://en.wikipedia.org/wiki/Clearance_Giddens#Filmography',detail:'A general filmography lists the series, but the specific appearance is not established.'},
+    {title:'Spider-Man: Beyond the Spider-Verse',actors:['Andy Samberg'],source:'https://www.sonypicturesanimation.com/index.php/projects/films/spider-man-beyond-spider-verse',detail:'The appearance in the sequel has not been established by the audit.'},
+    {title:'Tangled Up in Blue',actors:['Quentin Tarantino','Sofia Boutella'],source:'https://www.imdb.com/title/tt43610144/',detail:'Announced casting is not a verified released performance.'},
+    {title:'Lords of War',actors:['Laura Harrier'],source:'https://www2.snd-films.aws.m6.fr/lineup.pdf#page=3',detail:'Announced casting is not a verified released performance.'},
+    {title:'Ghost Rider: Spirit of Vengeance',actors:['Michael Pennington'],source:'https://www.imdb.com/title/tt1071875/fullcredits/',detail:'The cast record checked in the audit does not establish this appearance.'}
+  ];
+  const creditNeedsReview=(title,actor)=>creditReviewEvidence.find(item=>norm(item.title)===norm(title)&&item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))||null;
+  window.ccRefereeCreditNeedsReview=creditNeedsReview;
   function publishedCreditSource(title, actor, year, mediaType) {
-    if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) return null;
-    const production = publishedCastEvidence.find(item => norm(item.title) === norm(title));
-    if (!production || (year && Number(year) !== production.year)) return null;
-    return production.actors.some(name => norm(name) === norm(actor)) ? production.source : null;
+    if(creditNeedsReview(title,actor))return null;
+    if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) {
+      if (!['tv','series','tv series','television','tvseries','show'].includes(String(mediaType).toLowerCase())) return null;
+      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && (!year||item.years.includes(Number(year))) && item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))?.source || null;
+    }
+    const production = publishedCastEvidence.find(item => norm(item.title) === norm(title) &&
+      (!year ? !item.requireYear : Number(year) === item.year) &&
+      item.actors.some(name => creditActorNorm(name) === creditActorNorm(actor)));
+    return production?.source || null;
   }
 
   window.ccPublishedCreditSource = publishedCreditSource;
@@ -337,7 +848,7 @@
       catch(e){return {status:'unverified',detail:'Cast lookup failed'};}
       if(!Array.isArray(cast)||!cast.length)
         return {status:'unverified',detail:'No cast listing available'};
-      const found=cast.some(name=>norm(name)===norm(actor));
+      const found=cast.some(name=>creditActorNorm(name)===creditActorNorm(actor));
       return {status:found?'matched':'review',detail:found?'Actor listed in cast data':'Actor not found in available cast list'};
     }
     links.forEach((c,index)=>{
@@ -360,11 +871,24 @@
         // to its exact saved appearance so ambiguous titles cannot share one.
         const key=JSON.stringify([c.id,c.aId,c.bId,a,b,c.type,c.editVersion??0,slot,
           x.production,x.actor,c.bridgeProductionId??null,c.bridgeMediaType??null,c.bridgeYear??null]);
+        const hold=creditNeedsReview(x.production,x.actor);
+        if(hold){
+          const shared=sharedFor(key);
+          const source=shared?.source||creditSource(confirmations.get(key));
+          if(source && source!==hold.source)return {...result,key,source,shared,status:'confirmed',
+            detail:shared?'Manually confirmed · Shared in this room':'Manually confirmed · This browser'};
+          return {...result,key,status:'review',detail:hold.detail,reviewSource:hold.source};
+        }
         const publishedSource = publishedCreditSource(x.production,x.actor,
           isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year,
           isBridgeCredit ? c.bridgeMediaType : null);
         if (publishedSource) return {...result,status:'confirmed',source:publishedSource,
           published:true,detail:'Confirmed by a published cast source'};
+        const credit={title:x.production,actor:x.actor,
+          year:isBridgeCredit?c.bridgeYear:byId.get(String(slot===0?c.aId:c.bId))?.year,
+          type:isBridgeCredit?c.bridgeMediaType:undefined};
+        const automatic=sharedFor(automaticCreditKey(credit,c,slot));
+        if(automatic?.source)return {...result,status:'confirmed',source:automatic.source,published:true,detail:'Automatically confirmed · Shared in this room'};
         const live = window.ccRefereeLiveCredit?.(c,slot,x.production,x.actor);
         if (live?.source) return {...result,status:'confirmed',source:live.source,
           published:true,detail:'Matched by the referee’s live cast lookup'};
@@ -418,6 +942,7 @@
       '<p role="status"></p></div>';
     if(!check.key)return '<div class="ccqc-credit">'+detail+'</div>';
     return '<div class="ccqc-credit">'+detail+
+      (check.reviewSource?'<p><a href="'+esc(check.reviewSource)+'" target="_blank" rel="noopener noreferrer">Audit evidence</a></p>':'')+
       '<details><summary>Confirm credit</summary><form data-qc-confirm="'+esc(check.key)+'">'+
       '<label>Source URL<input type="url" name="source" required maxlength="2048" placeholder="https://"></label>'+
       '<button type="submit">'+(confirmationRoom()?'Save to room':'Save confirmation')+'</button><p role="status"></p></form></details></div>';

@@ -1,16 +1,16 @@
-/* Read-only referee trial. Enable per browser with ?referee=trial. */
+/* Automatic, non-blocking cast referee. No board or score writes. */
 (function () {
   'use strict';
 
   function inspectConnection(board, link, sourceFor, documentedFinding) {
-    const movie = id => board.nodes.find(node => node.id === id)?.name;
+    const movie = id => board.nodes.find(node => String(node.id) === String(id));
     const a = movie(link.aId), b = movie(link.bId);
     const credits = link.type === 'shared'
-      ? [{title:a, actor:link.sharedActor}, {title:b, actor:link.sharedActor}]
-      : [{title:a, actor:link.leftActor},
+      ? [{title:a?.name, year:a?.year, actor:link.sharedActor}, {title:b?.name, year:b?.year, actor:link.sharedActor}]
+      : [{title:a?.name, year:a?.year, actor:link.leftActor},
          {title:link.bridgeTitle, actor:link.leftActor, year:link.bridgeYear, type:link.bridgeMediaType},
          {title:link.bridgeTitle, actor:link.rightActor, year:link.bridgeYear, type:link.bridgeMediaType},
-         {title:b, actor:link.rightActor}];
+         {title:b?.name, year:b?.year, actor:link.rightActor}];
     if (credits.some(credit => String(credit.actor || '').trim().toLowerCase() === 'nicolas cage')) {
       return {status:'incorrect', reason:'Nicolas Cage cannot be the connecting actor.'};
     }
@@ -43,31 +43,31 @@
   function createObserver({check, notify, defer, research, record}) {
     let researchQueue = Promise.resolve();
     let scope, current = new Map(), generation = 0;
+    const signature = link => JSON.stringify([link.id,link.aId,link.bId,link.editVersion??0,link.type,link.bridgeTitle,link.bridgeYear,link.bridgeMediaType,link.bridgeProductionId,link.sharedActor,link.leftActor,link.rightActor]);
 
     return function observe(nextScope, board) {
       const next = new Map(board.connections.map(link => [link.id,link]));
       if (scope !== nextScope) {
         scope = nextScope;
         generation++;
-        current = next;
-        return;
+        current = new Map();
       }
       const previous = current;
       current = next;
       const activeGeneration = generation;
       for (const [id,link] of next) {
-        if (previous.has(id)) continue;
+        if (previous.has(id) && signature(previous.get(id)) === signature(link)) continue;
         defer(() => {
           if (generation !== activeGeneration || !current.has(id)) return;
           const isCurrent = () => generation === activeGeneration && current.has(id) &&
-            (current.get(id).editVersion ?? 0) === (link.editVersion ?? 0);
+            signature(current.get(id)) === signature(link);
           if (!isCurrent()) return;
           const verdict = check(board,link);
           if (verdict.status === 'incorrect') notify(board,link,verdict);
           if (verdict.status !== 'inconclusive' || !research) return;
           researchQueue = researchQueue.then(async () => {
             if (!isCurrent()) return;
-            const results = await research(verdict.credits,isCurrent);
+            const results = await research(verdict.credits,isCurrent,nextScope,link);
             if (isCurrent()) record?.(nextScope,link,results);
           }).catch(() => {});
         });
@@ -83,27 +83,31 @@
   const menu = document.querySelector('.tools-menu-panel');
   const toggle = document.createElement('button');
   toggle.type = 'button';
-  const setting = 'cage-connection-referee-trial';
+  const setting = 'cage-connection-automatic-referee-v1';
   const linkedTrial = new URLSearchParams(location.search).get('referee') === 'trial';
-  let enabled = linkedTrial;
-  try {
-    enabled ||= localStorage.getItem(setting) === 'on';
-  } catch {}
+  let enabled = true;
+  try { enabled = linkedTrial || localStorage.getItem(setting) !== 'off'; } catch {}
 
   let observe;
+  const storageKey = 'cc-referee-evidence-v1';
   const liveResults = new Map();
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (Array.isArray(saved)) for (const entry of saved) if (Array.isArray(entry) && entry.length===2 && Array.isArray(entry[1])) liveResults.set(...entry);
+  } catch {}
+  const persist = () => { try {localStorage.setItem(storageKey,JSON.stringify([...liveResults]));} catch {} };
   const roomScope = () => (typeof remoteRoomCode === 'string' && remoteRoomCode) || 'local';
-  const resultKey = (scope,link) => JSON.stringify([scope,link.id,link.editVersion ?? 0]);
+  const resultKey = (scope,link) => JSON.stringify([scope,link.id,link.aId,link.bId,link.editVersion??0,link.type,link.bridgeTitle,link.bridgeYear,link.bridgeMediaType,link.bridgeProductionId,link.sharedActor,link.leftActor,link.rightActor]);
   window.ccRefereeLiveCredit = (link,slot,title,actor) => {
     const result = liveResults.get(resultKey(roomScope(),link))?.[slot];
     return result?.title === title && result.actor === actor ? result : null;
   };
   function observeBoard() {
-    observe(roomScope(),getBoardData());
+    if (observe) observe(roomScope(),getBoardData());
   }
 
   function updateTrial() {
-    toggle.textContent = 'Automatic Referee Trial: '+(enabled?'On':'Off');
+    toggle.textContent = 'Automatic Referee: '+(enabled?'On':'Off');
     toggle.setAttribute('aria-pressed',String(enabled));
     if (!enabled) {
       delete window.ccRefereeObserveBoard;
@@ -114,20 +118,33 @@
     const observer = createObserver({
       check: (board,link) => inspectConnection(board,link,window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding),
       defer: work => setTimeout(() => { if (observe === observer) work(); },0),
-      research: async (credits,isCurrent) => {
+      research: async (credits,isCurrent,scope,link) => {
         const results = [];
+        const saved = liveResults.get(resultKey(scope,link)) || [];
         for (const credit of credits) {
           if (observe !== observer || !isCurrent()) break;
-          const source = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type) ||
-            await window.ccLookupLiveCastCredit?.(credit);
+          if(window.ccRefereeCreditNeedsReview?.(credit.title,credit.actor)){
+            results.push({...credit,source:null});continue;
+          }
+          const cached = saved[results.length];
+          const published = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type);
+          const source = published ||
+            await Promise.resolve(window.ccRefereeReadSharedCredit?.(credit,link,results.length)).catch(()=>null) ||
+            (cached?.title===credit.title && cached.actor===credit.actor && cached.year===credit.year && cached.type===credit.type && /^https?:\/\//.test(cached.source||'') ? cached.source : null) ||
+            await window.ccLookupLiveCastCredit?.({...credit,actor:window.ccCanonicalActorName?.(credit.actor)||credit.actor});
+          if (!isCurrent()) break;
           results.push({...credit,source:source || null});
+          if (source && !published && scope!=='local') {
+            await Promise.resolve(window.ccRefereeSaveSharedCredit?.(credit,source,isCurrent,link,results.length-1)).catch(()=>false);
+          }
         }
         return results;
       },
       record: (scope,link,results) => {
         if (observe !== observer) return;
         liveResults.set(resultKey(scope,link),results);
-        if (liveResults.size > 256) liveResults.delete(liveResults.keys().next().value);
+        if (liveResults.size > 1000) liveResults.delete(liveResults.keys().next().value);
+        persist();
       },
       notify: (board,link,verdict) => {
         const name = id => board.nodes.find(movie => movie.id === id)?.name || 'Unknown movie';
@@ -148,10 +165,11 @@
     });
     observe = observer;
     window.ccRefereeObserveBoard = observeBoard;
-    window.ccRefereeCheckBeforeSave = (a,b,draft) => checkBeforeSave(
-      {nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},
-      window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding,window.ccLookupLiveCastCredit
-    );
+    // Research runs after save, not in the player's path. Only proven rule failures block.
+    window.ccRefereeCheckBeforeSave = async (a,b,draft) => {
+      const verdict = inspectConnection({nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding);
+      return verdict.status==='incorrect' ? verdict.reason : '';
+    };
     observeBoard();
   }
 
