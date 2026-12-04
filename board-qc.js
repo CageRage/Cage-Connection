@@ -1,4 +1,4 @@
-/* Cage Connection Board QC: read-only diagnostics, no DB writes or scoring changes. */
+/* Cage Connection Board QC and shared cast confirmations. No board or score writes. */
 (function () {
   'use strict';
   const menu = document.querySelector('.tools-menu-panel');
@@ -50,6 +50,57 @@
         curr[j]=Math.min(curr[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
         rowMin=Math.min(rowMin,curr[j]);
       }
+  async function importRoomEvidence(payload) {
+    const room=confirmationRoom();
+    if(!room)throw Error('Join the room before importing evidence.');
+    if(!Array.isArray(payload?.confirmations)||payload.confirmations.length>5000)
+      throw Error('This file is not a valid board evidence file.');
+    const eligible=()=>new Set(verifyConnections().results.flatMap(link=>link.checks)
+      .filter(check=>check.key&&!check.documented&&!check.reviewSource&&
+        ['review','unverified'].includes(check.status)).map(check=>check.key));
+    const keys=eligible(), entries=new Map();
+    for(const record of payload.confirmations){
+      if(!keys.has(record?.key))continue;
+      const source=creditSource(record.source);
+      if(source&&source.length<=2048)entries.set(record.key,source);
+    }
+    const records=await Promise.all([...entries].map(async ([key,source])=>{
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+      const id=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+      return [id,{key,source}];
+    }));
+    const current=confirmationRoom();
+    if(current?.ref!==room.ref||current.uid!==room.uid)throw Error('The room changed. Open verification again.');
+    const currentKeys=eligible();
+    const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
+    if(!Object.keys(updates).length)return 0;
+    await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
+    return Object.keys(updates).length;
+  }
+  async function importEvidenceFile(input) {
+    const file=input.files?.[0];
+    if(!file)return;
+    const status=overlay.querySelector('[data-qc-import-status]');
+    const room=confirmationRoom();
+    input.disabled=true;
+    status.textContent='Matching evidence to saved connections…';
+    try{
+      if(file.size>4*1024*1024)throw Error('This evidence file is too large.');
+      const payload=JSON.parse(await file.text());
+      if(confirmationRoom()?.ref!==room?.ref)throw Error('The room changed. Open verification again.');
+      const count=await importRoomEvidence(payload);
+      if(!overlay?.contains(status))return;
+      await openQc();
+      const updatedStatus=overlay?.querySelector('[data-qc-import-status]');
+      if(updatedStatus)updatedStatus.textContent=count?
+        count+' cast confirmations saved to the room.':'No open credits matched this evidence file.';
+    }catch(error){
+      status.textContent=error.message||'The evidence could not be saved.';
+    }finally{
+      input.value='';
+      input.disabled=false;
+    }
+  }
       if(rowMin>max)return max+1;
       prev=curr;
     }
@@ -1105,6 +1156,7 @@
     '<p class="ccqc-muted">'+(confirmationRoom()?'New confirmations are shared with players in this room. Only the player who shared a confirmation can remove it.':'Confirmations are saved in this browser.')+'</p>'+
     '<p class="ccqc-verdict" role="status"><strong>'+esc(boardVerdict(r,v))+'</strong></p>'+
     (sharedStatus?'<p role="status">'+esc(sharedStatus)+'</p>':'')+
+    (confirmationRoom()?'<details><summary>Import researched evidence</summary><label>Board evidence file <input type="file" accept=".json,application/json" data-qc-import></label><p role="status" data-qc-import-status></p></details>':'')+
     '<div class="ccqc-issue"><strong>Online cast lookup</strong><div id="ccQcInternetResults" aria-live="polite"></div><button type="button" id="ccQcInternetButton">Start extended Wikipedia lookup</button></div>'+
     '<h3>Cast verification (game cast records)</h3>'+
     '<p class="ccqc-muted">Checks each saved actor against both relevant productions (four cast appearances for bridge connections). For credits that need review, save a source link after you verify the specific movie or show.</p>'+
@@ -1157,6 +1209,10 @@
     if(f){const title=f.getAttribute('data-qc-find');overlay.remove();overlay=null;findTitle(title);}
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay){overlay.remove();overlay=null;}});
+  document.addEventListener('change',e=>{
+    if(overlay?.contains(e.target)&&e.target.matches('[data-qc-import]'))void importEvidenceFile(e.target);
+  });
+  window.ccBoardQcImportRoomEvidence=importRoomEvidence;
   window.ccBoardQcScan=scan; // Pure diagnostic helper for regression testing.
   window.ccBoardQcVerifyConnections=verifyConnections; // Diagnostic helper; no writes.
 })();
