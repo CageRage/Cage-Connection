@@ -103,7 +103,7 @@
     return result?.title === title && result.actor === actor ? result : null;
   };
   function observeBoard() {
-    observe(roomScope(),getBoardData());
+    if (observe) observe(roomScope(),getBoardData());
   }
 
   function updateTrial() {
@@ -124,10 +124,16 @@
         for (const credit of credits) {
           if (observe !== observer || !isCurrent()) break;
           const cached = saved[results.length];
-          const source = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type) ||
+          const published = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type);
+          const source = published ||
+            await Promise.resolve(window.ccRefereeReadSharedCredit?.(credit)).catch(()=>null) ||
             (cached?.title===credit.title && cached.actor===credit.actor && cached.year===credit.year && cached.type===credit.type && /^https?:\/\//.test(cached.source||'') ? cached.source : null) ||
             await window.ccLookupLiveCastCredit?.(credit);
+          if (!isCurrent()) break;
           results.push({...credit,source:source || null});
+          if (source && !published && scope!=='local') {
+            await Promise.resolve(window.ccRefereeSaveSharedCredit?.(credit,source,isCurrent)).catch(()=>false);
+          }
         }
         return results;
       },
