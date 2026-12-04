@@ -66,12 +66,34 @@ test('audit evidence handles multiple sources and title-specific stunt credits',
  assert.equal(lookup('The Old Way','Mena Suvari',2023),null);assert.equal(lookup('Sonny','Nick Searcy',2002),null);
  assert.equal(lookup('Ghost Rider: Spirit of Vengeance','Michael Pennington',2011),null);
 });
+test('guest credits require an identified person and an aired episode of the exact show',async()=>{
+ const c=context({fetch:async raw=>{
+  const url=new URL(raw);
+  const replies={
+   '/search/shows':[{show:{id:1,name:'Example Show',premiered:'2000-01-01'}},{show:{id:2,name:'Example Show',premiered:'2020-01-01'}}],
+   '/shows/1/cast':[],
+   '/search/people':[{person:{id:23,name:'Guest Actor'}}],
+   '/people/23/guestcastcredits':[{_embedded:{episode:{id:20}}},{_embedded:{episode:{id:21}}},{_embedded:{episode:{id:22}}}],
+   '/shows/1/episodes':[{id:21,airdate:'2099-01-01'},{id:22,airdate:null},{id:20,airdate:'2000-02-01'}],
+  };
+  return {ok:Object.hasOwn(replies,url.pathname),json:async()=>replies[url.pathname]};
+ }});
+ vm.runInContext(read('board-qc-online.js'),c);
+ const lookup=c.window.ccLookupLiveCastCredit;
+ const credit={title:'Example Show',type:'series',actor:'Guest Actor'};
+ assert.equal(await lookup({...credit,year:2000}),'https://api.tvmaze.com/episodes/20/guestcast');
+ assert.equal(await lookup(credit),null);
+ assert.equal(await lookup({...credit,year:2020}),null);
+ assert.equal(await lookup({...credit,year:2000,actor:'Another Actor'}),null);
+});
 test('TVmaze exact title and explicit cast only',async()=>{
  const calls=[];const c=context({fetch:async url=>{calls.push(String(url));return {ok:true,json:async()=>String(url).includes('/search/')?[{show:{id:123,name:'Sample Show',premiered:'2020-01-01'}}]:[{person:{name:'Test Actor'}}]}}});
  vm.runInContext(read('board-qc-online.js'),c);const lookup=c.window.ccLookupLiveCastCredit;
  assert.equal(await lookup({title:'Sample Show',actor:'Test Actor',year:2020,type:'tv'}),'https://www.tvmaze.com/shows/123/cast');
  assert.equal(await lookup({title:'Sample Show',actor:'Not Cast',year:2020,type:'tv'}),null);
- assert.equal(calls.length,2);assert.equal(await lookup({title:'Sample Show',actor:'Test Actor',year:2021,type:'tv'}),null);
+ assert.equal(calls.filter(url=>url.includes('/shows')).length,2);
+ assert.equal(calls.filter(url=>url.includes('/search/people')).length,1);
+ assert.equal(await lookup({title:'Sample Show',actor:'Test Actor',year:2021,type:'tv'}),null);
 });
 test('Wikidata film fallback requires referenced cast and correct production',async()=>{
  const claim=(value,extra={})=>({mainsnak:{datavalue:{value}},...extra});
