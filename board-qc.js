@@ -50,57 +50,6 @@
         curr[j]=Math.min(curr[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
         rowMin=Math.min(rowMin,curr[j]);
       }
-  async function importRoomEvidence(payload) {
-    const room=confirmationRoom();
-    if(!room)throw Error('Join the room before importing evidence.');
-    if(!Array.isArray(payload?.confirmations)||payload.confirmations.length>5000)
-      throw Error('This file is not a valid board evidence file.');
-    const eligible=()=>new Set(verifyConnections().results.flatMap(link=>link.checks)
-      .filter(check=>check.key&&!check.documented&&!check.reviewSource&&
-        ['review','unverified'].includes(check.status)).map(check=>check.key));
-    const keys=eligible(), entries=new Map();
-    for(const record of payload.confirmations){
-      if(!keys.has(record?.key))continue;
-      const source=creditSource(record.source);
-      if(source&&source.length<=2048)entries.set(record.key,source);
-    }
-    const records=await Promise.all([...entries].map(async ([key,source])=>{
-      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
-      const id=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
-      return [id,{key,source}];
-    }));
-    const current=confirmationRoom();
-    if(current?.ref!==room.ref||current.uid!==room.uid)throw Error('The room changed. Open verification again.');
-    const currentKeys=eligible();
-    const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
-    if(!Object.keys(updates).length)return 0;
-    await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
-    return Object.keys(updates).length;
-  }
-  async function importEvidenceFile(input) {
-    const file=input.files?.[0];
-    if(!file)return;
-    const status=overlay.querySelector('[data-qc-import-status]');
-    const room=confirmationRoom();
-    input.disabled=true;
-    status.textContent='Matching evidence to saved connections…';
-    try{
-      if(file.size>4*1024*1024)throw Error('This evidence file is too large.');
-      const payload=JSON.parse(await file.text());
-      if(confirmationRoom()?.ref!==room?.ref)throw Error('The room changed. Open verification again.');
-      const count=await importRoomEvidence(payload);
-      if(!overlay?.contains(status))return;
-      await openQc();
-      const updatedStatus=overlay?.querySelector('[data-qc-import-status]');
-      if(updatedStatus)updatedStatus.textContent=count?
-        count+' cast confirmations saved to the room.':'No open credits matched this evidence file.';
-    }catch(error){
-      status.textContent=error.message||'The evidence could not be saved.';
-    }finally{
-      input.value='';
-      input.disabled=false;
-    }
-  }
       if(rowMin>max)return max+1;
       prev=curr;
     }
@@ -997,6 +946,57 @@
       '<details><summary>Confirm credit</summary><form data-qc-confirm="'+esc(check.key)+'">'+
       '<label>Source URL<input type="url" name="source" required maxlength="2048" placeholder="https://"></label>'+
       '<button type="submit">'+(confirmationRoom()?'Save to room':'Save confirmation')+'</button><p role="status"></p></form></details></div>';
+  }
+  async function importRoomEvidence(payload) {
+    const room=confirmationRoom();
+    if(!room)throw Error('Join the room before importing evidence.');
+    if(!Array.isArray(payload?.confirmations)||payload.confirmations.length>5000)
+      throw Error('This file is not a valid board evidence file.');
+    const eligible=()=>new Set(verifyConnections().results.flatMap(link=>link.checks)
+      .filter(check=>check.key&&!check.documented&&!check.reviewSource&&
+        ['review','unverified'].includes(check.status)).map(check=>check.key));
+    const keys=eligible(), entries=new Map();
+    for(const record of payload.confirmations){
+      if(!keys.has(record?.key))continue;
+      const source=creditSource(record.source);
+      if(source&&source.length<=2048)entries.set(record.key,source);
+    }
+    const records=await Promise.all([...entries].map(async ([key,source])=>{
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+      const id=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+      return [id,{key,source}];
+    }));
+    const current=confirmationRoom();
+    if(current?.ref!==room.ref||current.uid!==room.uid)throw Error('The room changed. Open verification again.');
+    const currentKeys=eligible();
+    const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
+    if(!Object.keys(updates).length)return 0;
+    await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
+    return Object.keys(updates).length;
+  }
+  async function importEvidenceFile(input) {
+    const file=input.files?.[0];
+    if(!file)return;
+    const status=overlay.querySelector('[data-qc-import-status]');
+    const room=confirmationRoom();
+    input.disabled=true;
+    status.textContent='Matching evidence to saved connections…';
+    try{
+      if(file.size>4*1024*1024)throw Error('This evidence file is too large.');
+      const payload=JSON.parse(await file.text());
+      if(confirmationRoom()?.ref!==room?.ref)throw Error('The room changed. Open verification again.');
+      const count=await importRoomEvidence(payload);
+      if(!overlay?.contains(status))return;
+      await openQc();
+      const updatedStatus=overlay?.querySelector('[data-qc-import-status]');
+      if(updatedStatus)updatedStatus.textContent=count?
+        count+' cast confirmations saved to the room.':'No open credits matched this evidence file.';
+    }catch(error){
+      status.textContent=error.message||'The evidence could not be saved.';
+    }finally{
+      input.value='';
+      input.disabled=false;
+    }
   }
   async function changeSharedCredit(room,key,source,entryId,status,button){
     button.disabled=true;
