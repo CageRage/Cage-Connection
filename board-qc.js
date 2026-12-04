@@ -245,6 +245,43 @@
     }
     return credits;
   }
+  // Reuse the existing room confirmation schema and membership rules.
+  // Automatic evidence uses its own key namespace, never overwrites a manual attestation.
+  let autoRoomRef=null, autoRoomCredits=null;
+  function automaticCreditKey(credit) {
+    return JSON.stringify(['auto-cast-v1',credit.title,credit.actor,credit.year??null,credit.type??null]);
+  }
+  function automaticRoomContext() {
+    const room=confirmationRoom();
+    if (!room) { autoRoomRef=null; autoRoomCredits=null; return null; }
+    if (autoRoomRef!==room.ref) {
+      autoRoomRef=room.ref;
+      autoRoomCredits=loadSharedCredits(room).catch(()=>{if(autoRoomRef===room.ref)autoRoomCredits=null;return new Map()});
+    } else if(!autoRoomCredits) {
+      autoRoomCredits=loadSharedCredits(room).catch(()=>{if(autoRoomRef===room.ref)autoRoomCredits=null;return new Map()});
+    }
+    return {room,credits:autoRoomCredits};
+  }
+  window.ccRefereeReadSharedCredit=async credit=>{
+    const context=automaticRoomContext();
+    if(!context)return null;
+    const credits=await context.credits;
+    return confirmationRoom()?.ref===context.room.ref ? credits.get(automaticCreditKey(credit))?.source||null : null;
+  };
+  window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent)=>{
+    const context=automaticRoomContext();
+    source=creditSource(source);
+    if(!context||!source||!isCurrent())return false;
+    const key=automaticCreditKey(credit),credits=await context.credits;
+    if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
+    if(credits.has(key))return true;
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+    const entryId=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+    if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
+    await withFirebaseTimeout(context.room.ref.child('qcCreditConfirmations').child(context.room.uid).child(entryId).set({key,source}));
+    credits.set(key,{source,entryId,own:true});
+    return true;
+  };
   async function openQc() {
     const request=++openRequest,room=confirmationRoom();
     let credits=new Map(),status='';
@@ -720,13 +757,13 @@
 
   // Television evidence is kept separate from same-named films.
   const televisionCastEvidence = [
-    {title:'Twin Peaks',actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
-    {title:'Westworld',actors:['Kaiwi Lyman','Kaiwi Lyman-Mersereau'],source:'https://www.tvguide.com/celebrities/kaiwi-lyman/credits/3030533888/'}
+    {title:'Twin Peaks',years:[1990],actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
+    {title:'Westworld',years:[2016],actors:['Kaiwi Lyman','Kaiwi Lyman-Mersereau'],source:'https://www.tvguide.com/celebrities/kaiwi-lyman/credits/3030533888/'}
   ];
   function publishedCreditSource(title, actor, year, mediaType) {
     if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) {
       if (!['tv','series','tv series','television','tvseries','show'].includes(String(mediaType).toLowerCase())) return null;
-      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && item.actors.some(name=>norm(name)===norm(actor)))?.source || null;
+      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && (!year||item.years.includes(Number(year))) && item.actors.some(name=>norm(name)===norm(actor)))?.source || null;
     }
     const production = publishedCastEvidence.find(item => norm(item.title) === norm(title) &&
       (!year ? !item.requireYear : Number(year) === item.year) &&
@@ -810,6 +847,11 @@
           isBridgeCredit ? c.bridgeMediaType : null);
         if (publishedSource) return {...result,status:'confirmed',source:publishedSource,
           published:true,detail:'Confirmed by a published cast source'};
+        const credit={title:x.production,actor:x.actor,
+          year:isBridgeCredit?c.bridgeYear:byId.get(String(slot===0?c.aId:c.bId))?.year,
+          type:isBridgeCredit?c.bridgeMediaType:undefined};
+        const automatic=sharedFor(automaticCreditKey(credit));
+        if(automatic?.source)return {...result,status:'confirmed',source:automatic.source,published:true,detail:'Automatically confirmed · Shared in this room'};
         const live = window.ccRefereeLiveCredit?.(c,slot,x.production,x.actor);
         if (live?.source) return {...result,status:'confirmed',source:live.source,
           published:true,detail:'Matched by the referee’s live cast lookup'};
