@@ -256,11 +256,10 @@
   function automaticRoomContext() {
     const room=confirmationRoom();
     if (!room) { autoRoomRef=null; autoRoomCredits=null; return null; }
-    if (autoRoomRef!==room.ref) {
+    if (autoRoomRef!==room.ref || !autoRoomCredits) {
       autoRoomRef=room.ref;
-      autoRoomCredits=loadSharedCredits(room).catch(()=>{if(autoRoomRef===room.ref)autoRoomCredits=null;return new Map()});
-    } else if(!autoRoomCredits) {
-      autoRoomCredits=loadSharedCredits(room).catch(()=>{if(autoRoomRef===room.ref)autoRoomCredits=null;return new Map()});
+      // An unavailable room must not cause hundreds of repeated reads or writes.
+      autoRoomCredits=loadSharedCredits(room).catch(()=>null);
     }
     return {room,credits:autoRoomCredits};
   }
@@ -268,14 +267,14 @@
     const context=automaticRoomContext();
     if(!context)return null;
     const credits=await context.credits;
-    return confirmationRoom()?.ref===context.room.ref ? credits.get(automaticCreditKey(credit,link,slot))?.source||null : null;
+    return confirmationRoom()?.ref===context.room.ref ? credits?.get(automaticCreditKey(credit,link,slot))?.source||null : null;
   };
   window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent,link,slot)=>{
     const context=automaticRoomContext();
     source=creditSource(source);
     if(!context||!source||!isCurrent())return false;
     const key=automaticCreditKey(credit,link,slot),credits=await context.credits;
-    if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
+    if(!credits||confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
     if(credits.has(key))return true;
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
     const entryId=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -285,6 +284,7 @@
     return true;
   };
   async function openQc() {
+    window.ccRefereeObserveBoard?.();
     const request=++openRequest,room=confirmationRoom();
     let credits=new Map(),status='';
     if(room){
@@ -294,6 +294,7 @@
     if(request!==openRequest||(room?.ref!==confirmationRoom()?.ref))return;
     sharedRoom=room;
     sharedCredits=credits;
+    if(room&&autoRoomRef===room.ref&&!status)autoRoomCredits=Promise.resolve(credits);
     sharedStatus=status;
     show();
   }
@@ -413,7 +414,7 @@
       "Alain Moussi"
     ],
     "source": "https://www.femalefirst.co.uk/movies/alain-moussi-exclusive-interview-fitness-career-new-movie-jiu-jitsu-1272498.html",
-    "requireYear": true
+    "requireYear": false
   },
   {
     "title": "They All Laughed",
