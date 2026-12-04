@@ -248,8 +248,10 @@
   // Reuse the existing room confirmation schema and membership rules.
   // Automatic evidence uses its own key namespace, never overwrites a manual attestation.
   let autoRoomRef=null, autoRoomCredits=null;
-  function automaticCreditKey(credit) {
-    return JSON.stringify(['auto-cast-v1',credit.title,credit.actor,credit.year??null,credit.type??null]);
+  function automaticCreditKey(credit,link,slot) {
+    // Do not reuse an undated or untyped production across different links.
+    return JSON.stringify(['auto-cast-v2',credit.title,credit.actor,credit.year??null,credit.type??null,
+      credit.year&&credit.type ? null : [link?.id,link?.aId,link?.bId,link?.editVersion??0,slot,link?.bridgeProductionId??null]]);
   }
   function automaticRoomContext() {
     const room=confirmationRoom();
@@ -262,17 +264,17 @@
     }
     return {room,credits:autoRoomCredits};
   }
-  window.ccRefereeReadSharedCredit=async credit=>{
+  window.ccRefereeReadSharedCredit=async (credit,link,slot)=>{
     const context=automaticRoomContext();
     if(!context)return null;
     const credits=await context.credits;
-    return confirmationRoom()?.ref===context.room.ref ? credits.get(automaticCreditKey(credit))?.source||null : null;
+    return confirmationRoom()?.ref===context.room.ref ? credits.get(automaticCreditKey(credit,link,slot))?.source||null : null;
   };
-  window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent)=>{
+  window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent,link,slot)=>{
     const context=automaticRoomContext();
     source=creditSource(source);
     if(!context||!source||!isCurrent())return false;
-    const key=automaticCreditKey(credit),credits=await context.credits;
+    const key=automaticCreditKey(credit,link,slot),credits=await context.credits;
     if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
     if(credits.has(key))return true;
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
@@ -755,6 +757,7 @@
   }
 ]);
 
+  publishedCastEvidence.push({title:'Girl, Interrupted',year:1999,actors:['KaDee Strickland'],source:'https://www.imdb.com/title/tt0172493/characters/nm0834380/'});
   // Television evidence is kept separate from same-named films.
   const televisionCastEvidence = [
     {title:'Twin Peaks',years:[1990],actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
@@ -850,7 +853,7 @@
         const credit={title:x.production,actor:x.actor,
           year:isBridgeCredit?c.bridgeYear:byId.get(String(slot===0?c.aId:c.bId))?.year,
           type:isBridgeCredit?c.bridgeMediaType:undefined};
-        const automatic=sharedFor(automaticCreditKey(credit));
+        const automatic=sharedFor(automaticCreditKey(credit,c,slot));
         if(automatic?.source)return {...result,status:'confirmed',source:automatic.source,published:true,detail:'Automatically confirmed · Shared in this room'};
         const live = window.ccRefereeLiveCredit?.(c,slot,x.production,x.actor);
         if (live?.source) return {...result,status:'confirmed',source:live.source,
