@@ -282,11 +282,448 @@
       source:'https://www.avatar.com/movies/avatar-the-way-of-water' }
   ];
 
+  // Source-backed evidence imported from the December board audit. No room data is changed.
+  publishedCastEvidence.push(...[
+  {
+    "title": "Swing Vote",
+    "year": 2008,
+    "actors": [
+      "Nathan Lane"
+    ],
+    "source": "https://d23.com/a-to-z/swing-vote-film/",
+    "requireYear": false
+  },
+  {
+    "title": "Swing Vote",
+    "year": 2008,
+    "actors": [
+      "Amber Midthunder"
+    ],
+    "source": "https://www.moviefone.com/movie/swing-vote/30067/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Dream Scenario",
+    "year": 2023,
+    "actors": [
+      "Amber Midthunder"
+    ],
+    "source": "https://frenetic.ch/media/films/1263/pro/DREAM-SCENARIO-presskit-de.pdf#page=15",
+    "requireYear": false
+  },
+  {
+    "title": "Django Unchained",
+    "year": 2012,
+    "actors": [
+      "Michael Parks"
+    ],
+    "source": "https://digitalcollections.oscars.org/digital/api/collection/p15759coll9/id/6759/download#page=1",
+    "requireYear": false
+  },
+  {
+    "title": "Astronaut",
+    "year": 2019,
+    "actors": [
+      "Colm Feore",
+      "Lyriq Bent"
+    ],
+    "source": "https://tv.apple.com/us/movie/astronaut/umc.cmc.44ydyzwu382uo228mclq73795",
+    "requireYear": false
+  },
+  {
+    "title": "The Iron Lady",
+    "year": 2011,
+    "actors": [
+      "Michael Pennington"
+    ],
+    "source": "https://digitalcollections.oscars.org/digital/api/collection/p15759coll9/id/6744/download#page=35",
+    "requireYear": false
+  },
+  {
+    "title": "The Iron Lady",
+    "year": 2011,
+    "actors": [
+      "Meryl Streep"
+    ],
+    "source": "https://www.bfi.org.uk/film/bd4e01d3-8956-5f47-a84c-54ad01a7a554/the-iron-lady",
+    "requireYear": false
+  },
+  {
+    "title": "Cafe Society",
+    "year": 1995,
+    "actors": [
+      "Lara Flynn Boyle",
+      "John Spencer"
+    ],
+    "source": "https://www.quinzaine-cineastes.fr/en/film/cafe-society",
+    "requireYear": true
+  },
+  {
+    "title": "Corner Gas: The Movie",
+    "year": 2014,
+    "actors": [
+      "Will Sasso"
+    ],
+    "source": "https://www.primevideo.com/detail/0O7269EPRFJ4U38LOJ9DP0RWLR",
+    "requireYear": false
+  },
+  {
+    "title": "Suicide Squad",
+    "year": 2016,
+    "actors": [
+      "Alain Moussi"
+    ],
+    "source": "https://www.femalefirst.co.uk/movies/alain-moussi-exclusive-interview-fitness-career-new-movie-jiu-jitsu-1272498.html",
+    "requireYear": true
+  },
+  {
+    "title": "They All Laughed",
+    "year": 1981,
+    "actors": [
+      "Tzi Ma"
+    ],
+    "source": "https://watch.plex.tv/en-GB/movie/they-all-laughed/credits",
+    "requireYear": false
+  },
+  {
+    "title": "Wrestling Ernest Hemingway",
+    "year": 1993,
+    "actors": [
+      "Adam Arkin"
+    ],
+    "source": "https://pro.imdb.com/title/tt0108596/",
+    "requireYear": false
+  },
+  {
+    "title": "World Trade Center",
+    "year": 2006,
+    "actors": [
+      "Jay Acovone"
+    ],
+    "source": "https://www.vollfilm.com/jay-acovone",
+    "requireYear": false
+  },
+  {
+    "title": "Hot Shots! Part Deux",
+    "year": 1993,
+    "actors": [
+      "Aaron Eckhart"
+    ],
+    "source": "https://en.wikipedia.org/wiki/Aaron_Eckhart#Film",
+    "requireYear": false
+  },
+  {
+    "title": "The Dark Knight Rises",
+    "year": 2012,
+    "actors": [
+      "Ronnie Gene Blevins"
+    ],
+    "source": "https://www.imdb.com/title/tt1345836/characters/nm1237235/",
+    "requireYear": false
+  },
+  {
+    "title": "Distorted",
+    "year": 2018,
+    "actors": [
+      "Vicellous Shannon",
+      "Vicellous Reon Shannon"
+    ],
+    "source": "https://entities.oclc.org/worldcat/entity/E39PBJppGh3qw7Cgx9HVyhbcfq.html",
+    "requireYear": false
+  },
+  {
+    "title": "Ocean's 12",
+    "year": 2004,
+    "actors": [
+      "Mini Andén"
+    ],
+    "source": "https://www.imdb.com/title/tt0349903/characters/nm1068565/",
+    "requireYear": false
+  },
+  {
+    "title": "Ocean's Twelve",
+    "year": 2004,
+    "actors": [
+      "Mini Andén"
+    ],
+    "source": "https://www.imdb.com/title/tt0349903/characters/nm1068565/",
+    "requireYear": false
+  },
+  {
+    "title": "Miracle Mile",
+    "year": 1988,
+    "actors": [
+      "Diane Delano"
+    ],
+    "source": "https://www.imdb.com/title/tt0097889/fullcredits",
+    "requireYear": false
+  },
+  {
+    "title": "Rage",
+    "year": 2014,
+    "actors": [
+      "Pasha D. Lychnikoff"
+    ],
+    "source": "https://www.cinema.com/film/13380/rage/cast.phtml",
+    "requireYear": true
+  },
+  {
+    "title": "Dr. T & the Women",
+    "year": 2000,
+    "actors": [
+      "Tina Parker"
+    ],
+    "source": "https://cinema.com/film/4356/dr-t-and-the-women/cast.phtml",
+    "requireYear": false
+  },
+  {
+    "title": "Local Color",
+    "year": 2006,
+    "actors": [
+      "Ron Perlman",
+      "Ron Pearlman"
+    ],
+    "source": "https://pro.imdb.com/title/tt0472126/",
+    "requireYear": true
+  },
+  {
+    "title": "Kick-Ass",
+    "year": 2010,
+    "actors": [
+      "Aaron Taylor Johnson"
+    ],
+    "source": "https://lionsgatelimited.com/products/kick-ass-4k-steelbook?variant=42900244234351",
+    "requireYear": false
+  },
+  {
+    "title": "Anna Karenina",
+    "year": 2012,
+    "actors": [
+      "Bill Skarsgård"
+    ],
+    "source": "https://www.imdb.com/title/tt1781769/fullcredits/",
+    "requireYear": true
+  },
+  {
+    "title": "Sympathy for the Devil",
+    "year": 2023,
+    "actors": [
+      "Kaiwi Lyman",
+      "Kaiwi Lyman-Mersereau"
+    ],
+    "source": "https://fmdb.mov/en/people/968742-kaiwi-lyman",
+    "requireYear": false
+  },
+  {
+    "title": "Bullet to the Head",
+    "year": 2012,
+    "actors": [
+      "Dana Gourrier"
+    ],
+    "source": "https://www.tvguide.com/movies/bullet-to-the-head/cast/2000161753/",
+    "requireYear": false
+  },
+  {
+    "title": "Funny People",
+    "year": 2009,
+    "actors": [
+      "Sarah Silverman"
+    ],
+    "source": "https://www.metacritic.com/movie/funny-people/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "The Girl with the Dragon Tattoo",
+    "year": 2011,
+    "actors": [
+      "Julian Sands"
+    ],
+    "source": "https://www.rottentomatoes.com/m/the_girl_with_the_dragon_tattoo/cast-and-crew",
+    "requireYear": true
+  },
+  {
+    "title": "The Sorcerer's Apprentice",
+    "year": 2010,
+    "actors": [
+      "Joe Lisi"
+    ],
+    "source": "https://www.moviefone.com/movie/the-sorcerers-apprentice/37197/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Two Jacks",
+    "year": 2012,
+    "actors": [
+      "David Lipper"
+    ],
+    "source": "https://davidlipper.com/about-david/resume/",
+    "requireYear": false
+  },
+  {
+    "title": "Beverly Hills Cop: Axel F",
+    "year": 2024,
+    "actors": [
+      "Christopher Matthew Cook"
+    ],
+    "source": "https://filmlovr.com/films/beverly-hills-cop-axel-f",
+    "requireYear": false
+  },
+  {
+    "title": "Adaptation",
+    "year": 2002,
+    "actors": [
+      "John Malkovich"
+    ],
+    "source": "https://bfidatadigipres.github.io/big%20screen%20classics/2024/02/02/adaptation/",
+    "requireYear": false
+  },
+  {
+    "title": "Honeymoon in Vegas",
+    "year": 1992,
+    "actors": [
+      "James Caan"
+    ],
+    "source": "https://catalog.afi.com/Film/59271-HONEYMOON-IN-VEGAS",
+    "requireYear": false
+  },
+  {
+    "title": "Mickey Blue Eyes",
+    "year": 1999,
+    "actors": [
+      "James Caan",
+      "Mark Margolis"
+    ],
+    "source": "https://www.tvguide.com/movies/mickey-blue-eyes/cast/2030134348/",
+    "requireYear": false
+  },
+  {
+    "title": "The Cotton Club",
+    "year": 1984,
+    "actors": [
+      "Mark Margolis"
+    ],
+    "source": "https://www.imdb.com/title/tt0087089/fullcredits/",
+    "requireYear": false
+  },
+  {
+    "title": "Red Rock West",
+    "year": 1993,
+    "actors": [
+      "Lara Flynn Boyle"
+    ],
+    "source": "https://www.fandango.com/red-rock-west-56576/cast-and-crew",
+    "requireYear": false
+  },
+  {
+    "title": "The Rock",
+    "year": 1996,
+    "actors": [
+      "John Spencer"
+    ],
+    "source": "https://www.metacritic.com/movie/the-rock/credits/",
+    "requireYear": false
+  },
+  {
+    "title": "Reagan",
+    "year": 2024,
+    "actors": [
+      "Mena Suvari",
+      "Nick Searcy"
+    ],
+    "source": "https://cinema.com/film/22524/reagan/cast.phtml",
+    "requireYear": false
+  },
+  {
+    "title": "The Old Way",
+    "year": 2023,
+    "actors": [
+      "Nick Searcy"
+    ],
+    "source": "https://www.fandango.com/the-old-way-2023-230506/cast-and-crew",
+    "requireYear": false
+  },
+  {
+    "title": "Sonny",
+    "year": 2002,
+    "actors": [
+      "Mena Suvari"
+    ],
+    "source": "https://catalog.afi.com/Catalog/MovieDetails/62571",
+    "requireYear": false
+  },
+  {
+    "title": "Dog Eat Dog",
+    "year": 2016,
+    "actors": [
+      "Omar Dorsey"
+    ],
+    "source": "https://www.tvguide.com/movies/dog-eat-dog/cast/2030162698/",
+    "requireYear": false
+  },
+  {
+    "title": "Django Unchained",
+    "year": 2012,
+    "actors": [
+      "Omar Dorsey"
+    ],
+    "source": "https://wiki.tarantino.info/index.php/Django_Unchained/CastCredits",
+    "requireYear": false
+  },
+  {
+    "title": "Grindhouse",
+    "year": 2007,
+    "actors": [
+      "Michael Parks"
+    ],
+    "source": "https://www.theguardian.com/film/2017/may/19/michael-park-obituary",
+    "requireYear": false
+  },
+  {
+    "title": "Snake Eyes",
+    "year": 1998,
+    "actors": [
+      "Kevin Dunn"
+    ],
+    "source": "https://www.paramountmovies.com/movies/snake-eyes",
+    "requireYear": true
+  },
+  {
+    "title": "Mississippi Burning",
+    "year": 1988,
+    "actors": [
+      "Kevin Dunn",
+      "Willem Dafoe"
+    ],
+    "source": "https://catalog.afi.com/Film/58849-MISSISSIPPI-BURNING",
+    "requireYear": false
+  },
+  {
+    "title": "Astro Boy",
+    "year": 2009,
+    "actors": [
+      "Nathan Lane"
+    ],
+    "source": "https://www.hkexnews.hk/listedco/listconews/sehk/2008/0728/ltn20080728204.pdf#page=18",
+    "requireYear": true
+  },
+  {
+    "title": "Grindhouse",
+    "year": 2007,
+    "actors": [
+      "Quentin Tarantino",
+      "Quinten Tarantino"
+    ],
+    "source": "https://www.imdb.com/title/tt0462322/characters/nm0000233/",
+    "requireYear": false
+  }
+]);
+
   function publishedCreditSource(title, actor, year, mediaType) {
     if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) return null;
-    const production = publishedCastEvidence.find(item => norm(item.title) === norm(title));
-    if (!production || (year && Number(year) !== production.year)) return null;
-    return production.actors.some(name => norm(name) === norm(actor)) ? production.source : null;
+    const production = publishedCastEvidence.find(item => norm(item.title) === norm(title) &&
+      (!year ? !item.requireYear : Number(year) === item.year) &&
+      item.actors.some(name => norm(name) === norm(actor)));
+    return production?.source || null;
   }
 
   window.ccPublishedCreditSource = publishedCreditSource;
