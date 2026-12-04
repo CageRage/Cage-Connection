@@ -764,14 +764,39 @@
     {title:'Twin Peaks',years:[1990],actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
     {title:'Westworld',years:[2016],actors:['Kaiwi Lyman','Kaiwi Lyman-Mersereau'],source:'https://www.tvguide.com/celebrities/kaiwi-lyman/credits/3030533888/'}
   ];
+  // Explicit name aliases only; do not automatically accept fuzzy matches.
+  const creditActorAliases = new Map([
+    ['makia monroe','Maika Monroe'],['jessica beil','Jessica Biel'],['emillio estevez','Emilio Estevez'],
+    ['wes bently','Wes Bentley'],['shirley macclaine','Shirley MacLaine'],['lilli tomlin','Lily Tomlin'],
+    ['ron pearlman','Ron Perlman'],['danny aliello','Danny Aiello'],['faye dunnaway','Faye Dunaway'],
+    ['jeremy previn','Jeremy Piven'],['andy garica','Andy Garcia'],['oscar issac','Oscar Isaac'],
+    ['christain bale','Christian Bale'],['brenden gleeson','Brendan Gleeson'],
+    ['quinten tarantino','Quentin Tarantino'],['penelope mitchel','Penelope Mitchell'],['julee cruz','Julee Cruise']
+  ]);
+  const canonicalCreditActor=actor=>creditActorAliases.get(norm(actor))||actor;
+  const creditActorNorm=actor=>norm(canonicalCreditActor(actor));
+  window.ccCanonicalActorName=canonicalCreditActor;
+
+  // These specific audit findings are inconclusive, not negative cast proofs.
+  // Announced casting is not proof of an appearance in a released production.
+  const creditReviewEvidence = [
+    {title:'Homicide: Life on the Street',actors:['Clearance Giddens','Clarence Giddens'],source:'https://en.wikipedia.org/wiki/Clearance_Giddens#Filmography',detail:'A general filmography lists the series, but the specific appearance is not established.'},
+    {title:'Spider-Man: Beyond the Spider-Verse',actors:['Andy Samberg'],source:'https://www.sonypicturesanimation.com/index.php/projects/films/spider-man-beyond-spider-verse',detail:'The appearance in the sequel has not been established by the audit.'},
+    {title:'Tangled Up in Blue',actors:['Quentin Tarantino','Sofia Boutella'],source:'https://www.imdb.com/title/tt43610144/',detail:'Announced casting is not a verified released performance.'},
+    {title:'Lords of War',actors:['Laura Harrier'],source:'https://www2.snd-films.aws.m6.fr/lineup.pdf#page=3',detail:'Announced casting is not a verified released performance.'},
+    {title:'Ghost Rider: Spirit of Vengeance',actors:['Michael Pennington'],source:'https://www.imdb.com/title/tt1071875/fullcredits/',detail:'The cast record checked in the audit does not establish this appearance.'}
+  ];
+  const creditNeedsReview=(title,actor)=>creditReviewEvidence.find(item=>norm(item.title)===norm(title)&&item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))||null;
+  window.ccRefereeCreditNeedsReview=creditNeedsReview;
   function publishedCreditSource(title, actor, year, mediaType) {
+    if(creditNeedsReview(title,actor))return null;
     if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) {
       if (!['tv','series','tv series','television','tvseries','show'].includes(String(mediaType).toLowerCase())) return null;
-      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && (!year||item.years.includes(Number(year))) && item.actors.some(name=>norm(name)===norm(actor)))?.source || null;
+      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && (!year||item.years.includes(Number(year))) && item.actors.some(name=>creditActorNorm(name)===creditActorNorm(actor)))?.source || null;
     }
     const production = publishedCastEvidence.find(item => norm(item.title) === norm(title) &&
       (!year ? !item.requireYear : Number(year) === item.year) &&
-      item.actors.some(name => norm(name) === norm(actor)));
+      item.actors.some(name => creditActorNorm(name) === creditActorNorm(actor)));
     return production?.source || null;
   }
 
@@ -823,7 +848,7 @@
       catch(e){return {status:'unverified',detail:'Cast lookup failed'};}
       if(!Array.isArray(cast)||!cast.length)
         return {status:'unverified',detail:'No cast listing available'};
-      const found=cast.some(name=>norm(name)===norm(actor));
+      const found=cast.some(name=>creditActorNorm(name)===creditActorNorm(actor));
       return {status:found?'matched':'review',detail:found?'Actor listed in cast data':'Actor not found in available cast list'};
     }
     links.forEach((c,index)=>{
@@ -846,6 +871,14 @@
         // to its exact saved appearance so ambiguous titles cannot share one.
         const key=JSON.stringify([c.id,c.aId,c.bId,a,b,c.type,c.editVersion??0,slot,
           x.production,x.actor,c.bridgeProductionId??null,c.bridgeMediaType??null,c.bridgeYear??null]);
+        const hold=creditNeedsReview(x.production,x.actor);
+        if(hold){
+          const shared=sharedFor(key);
+          const source=shared?.source||creditSource(confirmations.get(key));
+          if(source && source!==hold.source)return {...result,key,source,shared,status:'confirmed',
+            detail:shared?'Manually confirmed · Shared in this room':'Manually confirmed · This browser'};
+          return {...result,key,status:'review',detail:hold.detail,reviewSource:hold.source};
+        }
         const publishedSource = publishedCreditSource(x.production,x.actor,
           isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year,
           isBridgeCredit ? c.bridgeMediaType : null);
@@ -909,6 +942,7 @@
       '<p role="status"></p></div>';
     if(!check.key)return '<div class="ccqc-credit">'+detail+'</div>';
     return '<div class="ccqc-credit">'+detail+
+      (check.reviewSource?'<p><a href="'+esc(check.reviewSource)+'" target="_blank" rel="noopener noreferrer">Audit evidence</a></p>':'')+
       '<details><summary>Confirm credit</summary><form data-qc-confirm="'+esc(check.key)+'">'+
       '<label>Source URL<input type="url" name="source" required maxlength="2048" placeholder="https://"></label>'+
       '<button type="submit">'+(confirmationRoom()?'Save to room':'Save confirmation')+'</button><p role="status"></p></form></details></div>';
