@@ -718,8 +718,16 @@
   }
 ]);
 
+  // Television evidence is kept separate from same-named films.
+  const televisionCastEvidence = [
+    {title:'Twin Peaks',actors:['Sherilyn Fenn','Julee Cruise','Julee Cruz'],source:'https://www.tvencyclopedia.org/tv-encyclopedia-17/twin-peaks'},
+    {title:'Westworld',actors:['Kaiwi Lyman','Kaiwi Lyman-Mersereau'],source:'https://www.tvguide.com/celebrities/kaiwi-lyman/credits/3030533888/'}
+  ];
   function publishedCreditSource(title, actor, year, mediaType) {
-    if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) return null;
+    if (mediaType && !['film','movie'].includes(String(mediaType).toLowerCase())) {
+      if (!['tv','series','tv series','television','tvseries','show'].includes(String(mediaType).toLowerCase())) return null;
+      return televisionCastEvidence.find(item=>norm(item.title)===norm(title) && item.actors.some(name=>norm(name)===norm(actor)))?.source || null;
+    }
     const production = publishedCastEvidence.find(item => norm(item.title) === norm(title) &&
       (!year ? !item.requireYear : Number(year) === item.year) &&
       item.actors.some(name => norm(name) === norm(actor)));
