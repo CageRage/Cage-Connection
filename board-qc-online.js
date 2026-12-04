@@ -63,9 +63,33 @@
       return norm(credited)===name;
     });
   }
+  // TVmaze supplies episode/series cast evidence independent of Wikipedia.
+  // Require exact show title, disambiguating year when supplied, and explicit cast membership.
+  const tvCache=new Map();
+  async function tvCredit(title,actor,year){
+    const key=JSON.stringify([norm(title),year??null]);
+    if(!tvCache.has(key)){
+      tvCache.set(key,(async()=>{
+        const response=await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title),{credentials:'omit',signal:AbortSignal.timeout(10000)});
+        if(!response.ok)return null;
+        const matches=(await response.json()).map(x=>x.show).filter(x=>norm(x.name)===norm(title)&&(!year||Number(String(x.premiered||'').slice(0,4))===Number(year)));
+        if(matches.length!==1)return null;
+        const show=matches[0];
+        const castResponse=await fetch('https://api.tvmaze.com/shows/'+Number(show.id)+'/cast',{credentials:'omit',signal:AbortSignal.timeout(10000)});
+        if(!castResponse.ok)return null;
+        return {cast:await castResponse.json(),url:'https://www.tvmaze.com/shows/'+Number(show.id)+'/cast'};
+      })().catch(()=>null));
+    }
+    const result=await tvCache.get(key);
+    if(!result)tvCache.delete(key);
+    if(tvCache.size>128)tvCache.delete(tvCache.keys().next().value);
+    return result?.cast.some(x=>norm(x.person?.name)===norm(actor)) ? result.url : null;
+  }
   const liveSources = new Map();
   window.ccLookupLiveCastCredit = async ({title,actor,year,type}) => {
-    if (!title || !actor || (type && !['film','movie'].includes(String(type).toLowerCase()))) return null;
+    if (!title || !actor) return null;
+    if(type && ['tv','series','tv series','television','tvseries','show'].includes(String(type).toLowerCase()))return tvCredit(title,actor,year);
+    if(type && !['film','movie'].includes(String(type).toLowerCase()))return null;
     const page = await sourceFor(title,liveSources);
     if (liveSources.size > 128) liveSources.delete(liveSources.keys().next().value);
     if (page.status !== 'source') {
