@@ -10,6 +10,26 @@ test('stale results not recorded after link deletion or edit',async()=>{let reso
 
 const vm=require('node:vm'),fs=require('node:fs'),{webcrypto}=require('node:crypto');
 const read=path=>fs.readFileSync(require('node:path').join(__dirname,'..',path),'utf8');
+test('private evidence imports only exact, unresolved appearances into room confirmations',async()=>{
+ const writes=[], uid='player';
+ const room={child:path=>({child:owner=>({update:async records=>writes.push({path,owner,records})})})};
+ const saved={...board,connections:[link]};
+ const before=JSON.stringify(saved);
+ const c=context({getBoardData:()=>saved,remoteRoomRef:room,firebase:{auth:()=>({currentUser:{uid}})},withFirebaseTimeout:p=>p});
+ vm.runInContext(read('board-qc.js'),c);
+ const [first,second]=c.window.ccBoardQcVerifyConnections().results[0].checks;
+ const source='https://example.com/cast';
+ const imported=await c.window.ccBoardQcImportRoomEvidence({confirmations:[
+  {key:first.key,source},{key:first.key,source},
+  {key:second.key,source:'javascript:alert(1)'},{key:'other board',source}
+ ]});
+ assert.equal(imported,1);
+ assert.equal(writes.length,1);
+ assert.equal(writes[0].path,'qcCreditConfirmations');
+ assert.equal(writes[0].owner,uid);
+ assert.equal(Object.values(writes[0].records)[0].key,first.key);
+ assert.equal(JSON.stringify(saved),before);
+});
 function fakeDocument(){
   const element=()=>({style:{},appendChild(){},append(){},prepend(){},insertBefore(){},setAttribute(){},addEventListener(){},querySelector(){return null}});
   const menu=element();
