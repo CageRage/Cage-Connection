@@ -20,7 +20,7 @@ test('125-link saved board backfills without editing saved connections',async()=
  const links=Array.from({length:125},(_,i)=>({...link,id:String(i)}));
  const saved={...board,connections:links},before=JSON.stringify(saved),records=[];
  const observe=createObserver({check:()=>({status:'inconclusive',credits:[1,2,3,4]}),notify:()=>{},defer:f=>f(),research:async c=>c,record:(scope,l,r)=>records.push([l.id,r])});
- observe('QQ4FD7-test',saved);await new Promise(r=>setImmediate(r));
+ observe('synthetic-board-test',saved);await new Promise(r=>setImmediate(r));
  assert.equal(records.length,125);assert.equal(records.flatMap(x=>x[1]).length,500);assert.equal(JSON.stringify(saved),before);
 });
 test('shared automatic results use only room confirmation path and persist across independent browser contexts',async()=>{
@@ -41,7 +41,7 @@ test('shared automatic results use only room confirmation path and persist acros
 test('audit evidence handles multiple sources and title-specific stunt credits',()=>{
  const c=context();vm.runInContext(read('board-qc.js'),c);const lookup=c.window.ccPublishedCreditSource;
  assert.ok(lookup('Swing Vote','Nathan Lane',2008));assert.ok(lookup('Swing Vote','Amber Midthunder',2008));
- assert.ok(lookup('Suicide Squad','Alain Moussi',2016));assert.equal(lookup('Suicide Squad','Alain Moussi',2021),null);
+ assert.ok(lookup('Suicide Squad','Alain Moussi',2016));assert.ok(lookup('Suicide Squad','Alain Moussi'));assert.equal(lookup('The Suicide Squad','Alain Moussi'),null);assert.equal(lookup('Suicide Squad','Alain Moussi',2021),null);
  assert.ok(lookup('The Old Way','Nick Searcy',2023));assert.ok(lookup('Sonny','Mena Suvari',2002));
  assert.equal(lookup('The Old Way','Mena Suvari',2023),null);assert.equal(lookup('Sonny','Nick Searcy',2002),null);
  assert.equal(lookup('Ghost Rider: Spirit of Vengeance','Michael Pennington',2011),null);
@@ -61,4 +61,13 @@ test('Wikidata film fallback requires referenced cast and correct production',as
  assert.equal(await lookup({title:'Sample Film',actor:'Credited Actor',year:2020,type:'film'}),'https://www.wikidata.org/wiki/Q100#Q100%24abc');
  assert.equal(await lookup({title:'Sample Film',actor:'Unknown Actor',year:2020,type:'film'}),null);
  assert.equal(await lookup({title:'Sample Film',actor:'Credited Actor',year:2021,type:'film'}),null);
+});
+
+test('unavailable room confirmation storage is nonblocking and does not repeatedly call Firebase',async()=>{
+ let reads=0,writes=0;
+ const room={child:()=>({once:async()=>{reads++;throw Error('permission denied')},child:()=>({child:()=>({set:async()=>{writes++}})})})};
+ const c=context({remoteRoomRef:room,firebase:{auth:()=>({currentUser:{uid:'u1'}})},withFirebaseTimeout:p=>p});
+ vm.runInContext(read('board-qc.js'),c);const w=c.window;
+ for(let i=0;i<10;i++){const credit={title:'Test',actor:'Actor '+i};assert.equal(await w.ccRefereeReadSharedCredit(credit,link,0),null);assert.equal(await w.ccRefereeSaveSharedCredit(credit,'https://example.com/cast',()=>true,link,0),false);}
+ assert.equal(reads,1);assert.equal(writes,0);
 });
