@@ -83,7 +83,7 @@
   const menu = document.querySelector('.tools-menu-panel');
   const toggle = document.createElement('button');
   toggle.type = 'button';
-  const setting = 'cage-connection-referee-trial';
+  const setting = 'cage-connection-automatic-referee-v1';
   const linkedTrial = new URLSearchParams(location.search).get('referee') === 'trial';
   let enabled = true;
   try { enabled = linkedTrial || localStorage.getItem(setting) !== 'off'; } catch {}
@@ -123,12 +123,15 @@
         const saved = liveResults.get(resultKey(scope,link)) || [];
         for (const credit of credits) {
           if (observe !== observer || !isCurrent()) break;
+          if(window.ccRefereeCreditNeedsReview?.(credit.title,credit.actor)){
+            results.push({...credit,source:null});continue;
+          }
           const cached = saved[results.length];
           const published = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type);
           const source = published ||
             await Promise.resolve(window.ccRefereeReadSharedCredit?.(credit,link,results.length)).catch(()=>null) ||
             (cached?.title===credit.title && cached.actor===credit.actor && cached.year===credit.year && cached.type===credit.type && /^https?:\/\//.test(cached.source||'') ? cached.source : null) ||
-            await window.ccLookupLiveCastCredit?.(credit);
+            await window.ccLookupLiveCastCredit?.({...credit,actor:window.ccCanonicalActorName?.(credit.actor)||credit.actor});
           if (!isCurrent()) break;
           results.push({...credit,source:source || null});
           if (source && !published && scope!=='local') {
