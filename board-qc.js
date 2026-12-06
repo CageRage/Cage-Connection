@@ -1161,9 +1161,26 @@
     downloadVerificationFile('cage-connection-board-proof.html',report,'text/html;charset=utf-8');
   }
 
+  function connectionReviewHtml(link, flagged) {
+    const labels={review:'Needs review',unverified:'Unverified',confirmed:'Source-confirmed'};
+    const checks=link.checks.filter(check=>flagged
+      ? ['review','unverified'].includes(check.status) : check.status==='confirmed');
+    const canEdit=typeof editConnection==='function' &&
+      (flagged || checks.some(check=>check.provisional));
+    return issueHtml({
+      title:labels[link.status]+': '+link.label,
+      detail:'',
+      targets:link.targets,
+      credits:checks.map(creditHtml).join('')+
+        (canEdit?'<button type="button" data-qc-edit="'+esc(link.id)+'">Edit connection</button>':'')
+    },link.status==='unverified'?'warn':'issue');
+  }
+
   function show(scrollTop=0){
     const r=scan();
     const v=verifyConnections();
+    const flagged=v.results.filter(link=>['review','unverified'].includes(link.status));
+    const confirmed=v.results.filter(link=>link.status==='confirmed');
     if(overlay)overlay.remove();
     overlay=document.createElement('div');overlay.id='ccBoardQcOverlay';
     overlay.innerHTML='<section id="ccBoardQcDialog" role="dialog" aria-modal="true" aria-label="Verify the Entire Board">'+
@@ -1173,18 +1190,17 @@
     '<p class="ccqc-verdict" role="status"><strong>'+esc(boardVerdict(r,v))+'</strong></p>'+
     (sharedStatus?'<p role="status">'+esc(sharedStatus)+'</p>':'')+
     (confirmationRoom()?'<details><summary>Import researched evidence</summary><label>Board evidence file <input type="file" accept=".json,application/json" data-qc-import></label><p role="status" data-qc-import-status></p></details>':'')+
-    '<div class="ccqc-issue"><strong>Online cast lookup</strong><div id="ccQcInternetResults" aria-live="polite"></div><button type="button" id="ccQcInternetButton">Start extended Wikipedia lookup</button></div>'+
     '<h3>Cast verification (game cast records)</h3>'+
     '<p class="ccqc-muted">Checks each saved actor against both relevant productions (four cast appearances for bridge connections). For credits that need review, save a source link after you verify the specific movie or show.</p>'+
     '<div class="ccqc-stats">'+[['Cast data matches',v.matched],['Source-confirmed links',v.confirmed],['Needs review',v.review],['Unverified',v.unverified]].map(a=>'<div class="ccqc-stat"><strong>'+a[1]+'</strong>'+esc(a[0])+'</div>').join('')+'</div>'+
-    (v.results.length?v.results.filter(x=>x.status!=='matched').map(x=>issueHtml({
-      title:({review:'Review cast',unverified:'Unverified cast',confirmed:'Source-confirmed'})[x.status]+': '+x.label,
-      detail:'',targets:x.targets,credits:x.checks.filter(c=>c.status!=='matched').map(creditHtml).join('')+
-        ((x.status!=='confirmed'||x.checks.some(check=>check.provisional))&&typeof editConnection==='function'
-          ? '<button type="button" data-qc-edit="'+esc(x.id)+'">Edit connection</button>' : '')
-    },x.status==='unverified'?'warn':'issue')).join('') || '<p class="ccqc-ok">All saved actor appearances match available cast records.</p>':'<p>No saved connections to check.</p>')+
-    '<h3>Findings ('+r.issues.length+')</h3>'+(r.issues.length?r.issues.map(x=>issueHtml(x,'issue')).join(''):'<p class="ccqc-ok">No structural or exact-actor reuse findings. Cast results are listed above.</p>')+
-    '<h3>Review warnings ('+r.warnings.length+')</h3>'+(r.warnings.length?r.warnings.map(x=>issueHtml(x,'warn')).join(''):'<p class="ccqc-ok">No additional rule warnings. Review the cast results above for unresolved credits.</p>')+
+    '<h3>Connections to review ('+flagged.length+')</h3>'+
+    (flagged.length?flagged.map(link=>connectionReviewHtml(link,true)).join(''):
+      v.results.length?'<p class="ccqc-ok">No saved connections need cast review.</p>':'<p>No saved connections to check.</p>')+
+    '<div class="ccqc-issue"><strong>Online cast lookup</strong><div id="ccQcInternetResults" aria-live="polite"></div><button type="button" id="ccQcInternetButton">Start extended Wikipedia lookup</button></div>'+
+    '<h3>Findings ('+r.issues.length+')</h3>'+(r.issues.length?r.issues.map(x=>issueHtml(x,'issue')).join(''):'<p class="ccqc-ok">No structural or exact-actor reuse findings. </p>')+
+    '<h3>Review warnings ('+r.warnings.length+')</h3>'+(r.warnings.length?r.warnings.map(x=>issueHtml(x,'warn')).join(''):'<p class="ccqc-ok">No additional rule warnings. </p>')+
+    (confirmed.length?'<details><summary>Source-confirmed links ('+confirmed.length+')</summary>'+
+      confirmed.map(link=>connectionReviewHtml(link,false)).join('')+'</details>':'')+
     '<p class="ccqc-muted">Actor reuse is checked against stored text, including bridge productions. Similar spellings are flagged only when plausible. Cast verification uses the existing game cast records. The optional extended lookup queries public Wikipedia cast sections for missing or questionable credits; it cannot certify every film credit. No connection is changed. Multiple chains or a loop can be legitimate; they are reported for awareness.</p>'+
     '<div style="text-align:right;margin-top:12px"><button type="button" data-qc-close>Close QC Review</button></div></section>';
     document.body.appendChild(overlay);
