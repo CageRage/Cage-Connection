@@ -36,6 +36,37 @@ function fakeDocument(){
   return {querySelector:()=>menu,getElementById:()=>null,createElement:element,head:element(),addEventListener(){}};
 }
 function context(extra={}){const data=new Map();return vm.createContext({window:{},document:fakeDocument(),URL,URLSearchParams,TextEncoder,AbortSignal,crypto:webcrypto,localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},setTimeout,clearTimeout,location:{search:'',href:'https://example.com'},history:{},...extra});}
+test('board dialog shows unresolved routes and reasons before collapsed confirmations',async()=>{
+ const buttons=[];
+ let render;
+ const document=fakeDocument();
+ document.querySelector().closest=()=>null;
+ const create=document.createElement;
+ document.createElement=tag=>{
+  const el=create(tag);
+  if(tag==='button')el.addEventListener=(_,callback)=>buttons.push(callback);
+  if(tag==='div')el.querySelector=()=>({focus(){}});
+  return el;
+ };
+ document.body={appendChild:overlay=>{render=overlay.innerHTML}};
+ const saved={
+  nodes:[{id:1,name:'The Old Way'},{id:2,name:'Reagan'},{id:3,name:'Unlisted Film'}],
+  connections:[
+   {id:'confirmed',type:'shared',aId:1,bId:2,sharedActor:'Nick Searcy'},
+   {id:'flagged',type:'shared',aId:2,bId:3,sharedActor:'Mena Suvari'}
+  ]
+ };
+ const c=context({document,getBoardData:()=>saved,editConnection(){}});
+ vm.runInContext(read('board-qc.js'),c);
+ buttons[0]();
+ await new Promise(resolve=>setImmediate(resolve));
+ const flagged=render.indexOf('Connections to review (1)');
+ const evidence=render.indexOf('Unlisted Film / Mena Suvari');
+ const collapsed=render.indexOf('<details><summary>Source-confirmed links (1)');
+ assert.ok(flagged>=0&&evidence>flagged&&collapsed>evidence);
+ assert.ok(render.indexOf('Review warnings (')<collapsed);
+ assert.match(render,/data-qc-edit="flagged"/);
+});
 test('125-link saved board backfills without editing saved connections',async()=>{
  const links=Array.from({length:125},(_,i)=>({...link,id:String(i)}));
  const saved={...board,connections:links},before=JSON.stringify(saved),records=[];
