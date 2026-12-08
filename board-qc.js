@@ -138,9 +138,14 @@
           ' appears '+total+' times under a shared title, but production identifiers differ or are missing. Confirm whether these refer to the same film or television program.',targets:[item.title]});
         continue;
       }
-      if(cageFilm) {
+      if(boards.length>1) {
+        warnings.push({title:'Tsk, tsk! Repeated board movie',
+          detail:item.title+' is on the board '+boards.length+' times. Multiple cards are allowed.',
+          targets:[item.title]});
+      }
+      if(cageFilm && bridges.length) {
         addIssue('Prohibited Cage movie reuse',item.title+' appears '+total+
-          ' times as a board movie or bridge. A Nicolas Cage movie may be used only once.',[item.title]);
+          ' times as a board movie or bridge. A Nicolas Cage movie may not also be reused as a bridge.',[item.title]);
       } else if(bridges.length>1) {
         warnings.push({title:'Questionable Etiquette — repeated production',
           detail:item.title+' has been used '+bridges.length+
