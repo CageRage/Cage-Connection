@@ -23,8 +23,8 @@
     '#ccBoardQcDialog button:hover{background:#58402b}',
     '#ccBoardQcDialog button:focus-visible{outline:2px solid #ffe5a8}',
     '#ccBoardQcDialog .ccqc-stats{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}',
-    '#ccBoardQcDialog .ccqc-stat{flex:1 1 100px;border:1px solid #795d38;border-radius:7px;text-align:center;padding:8px}',
-    '#ccBoardQcDialog .ccqc-stat strong{display:block;color:#f0c776;font-size:24px}',
+    '#ccBoardQcDialog .ccqc-stat{font-size:16px;flex:1 1 100px;border:1px solid #795d38;border-radius:7px;text-align:center;padding:8px}',
+    '#ccBoardQcDialog .ccqc-stat strong{display:block;color:#f0c776;font-size:28px}',
     '#ccBoardQcDialog .ccqc-issue{font-size:18px;background:#1c150f;border:1px solid #695236;border-radius:6px;padding:10px;margin:7px 0}',
     '#ccBoardQcDialog .ccqc-issue button{font-size:12px;margin:6px 5px 0 0}',
     '#ccBoardQcDialog .ccqc-muted{font-size:12px;color:#c7b596}',
@@ -34,7 +34,7 @@
     '#ccBoardQcDialog .ccqc-credit input{box-sizing:border-box;display:block;width:100%;max-width:28rem;margin:4px 0;padding:6px}',
     '#ccBoardQcDialog .ccqc-ok{color:#a9dc9e}',
     '#ccBoardQcDialog .ccqc-warning{color:#f3ce7e}',
-    '#ccBoardQcDialog .ccqc-verdict{font-size:18px}',
+    '#ccBoardQcDialog .ccqc-verdict{font-size:clamp(1.25rem,3vw,1.5rem);line-height:1.35}',
     '@media(max-width:600px){#ccBoardQcDialog{padding:13px}#ccBoardQcDialog h2{font-size:19px}}'
   ].join('\n');
   document.head.appendChild(css);

@@ -4033,9 +4033,9 @@ body[data-card-size="compact"] #surface .node::before {
 <style id="ccConnectionDetailsStyles">
 .cc-board-row-arrow { fill:none; stroke:#b99668; stroke-width:2; pointer-events:none; }
 #surface .cc-movie-alias { position:absolute; z-index:3; box-sizing:border-box; display:grid; place-content:center; gap:4px; padding:5px; border:1px dashed #98a8c0; border-radius:8px; background:#202d40; color:#fff; text-align:center; overflow-wrap:anywhere; cursor:pointer; touch-action:manipulation; }
-#boardConnectionStatus { margin: 6px 0; color: inherit; font-size: .875rem; }
+#boardConnectionStatus { margin: 6px 0; color: inherit; font-size: 1.125rem; line-height:1.35; }
 .cc-referee-warning { font-size:1.25rem; line-height:1.45; }
-#boardConnectionStatus[data-incomplete] { font-size:1.125rem; padding: 8px 12px; border-left: 3px solid #ffd54a; background: #302813; color: #fff0bd; }
+#boardConnectionStatus[data-incomplete] { font-size:1.375rem; padding: 8px 12px; border-left: 3px solid #ffd54a; background: #302813; color: #fff0bd; }
 #surface .cc-movie-alias.dimmed { opacity: .35; }
 #surface .cc-movie-alias small { color:#c5d4e8; }
 #surface .cc-movie-alias strong { min-width:0; overflow-wrap:anywhere; }
@@ -15065,13 +15065,13 @@ document.addEventListener("keydown", function(e){ if(e.key === "Escape") dismiss
 }
 .open-chain-star h2 {
   max-width:52%; margin:0; padding-top:10%; color:#2e180c;
-  font:700 clamp(14px,4vw,23px)/1.12 Georgia,serif;
+  font:700 clamp(17px,4.5vw,26px)/1.12 Georgia,serif;
 }
 #openMovieChainGif img { display:block; max-width:100%; max-height:28dvh; margin:0 auto; object-fit:contain; }
-#openMovieChainNote { margin:10px 0 16px; font-size:14px; }
+#openMovieChainNote { margin:10px 0 16px; font-size:18px; line-height:1.4; }
 #fullCageWinTitle { color:#f5c650; font:700 clamp(24px,6vw,36px)/1.08 Georgia,serif; margin:8px 0 16px; }
-#fullCageWinMessage { font-size:18px; line-height:1.45; }
-#fullCageWinNote { font-size:14px; line-height:1.45; margin:12px 0 20px; }
+#fullCageWinMessage { font-size:23px; line-height:1.45; }
+#fullCageWinNote { font-size:18px; line-height:1.45; margin:12px 0 20px; }
 :is(#openMovieChainCelebration, #fullCageWinCelebration) button {
   background:#3b2618; border-color:#d7ac57; color:#fff4db; min-height:40px;
 }
@@ -15239,7 +15239,7 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=persistent-referee-2" defer></script>
+<script src="board-qc.js?v=larger-verdicts-1" defer></script>
 <script src="board-qc-online.js?v=persistent-referee-2" defer></script>
 <script src="board-referee-trial.js?v=persistent-referee-2" defer></script>
 </body>
