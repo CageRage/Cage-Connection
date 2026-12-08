@@ -9087,17 +9087,6 @@ function renderNode(nodeObj) {
       if (!name || !name.trim()) return null;
 
       const cleaned = name.trim();
-      const existing = nodes.find(n => normalizeTitle(n.name) === normalizeTitle(cleaned));
-
-      if (existing) {
-        focusedNodeId = existing.id;
-        bringToFront(existing.el);
-        centerOnNode(existing);
-        applyFocusStyles();
-        saveBoard();
-        return existing;
-      }
-
       const point = position || getNextGridPosition();
 
       const created = createNodeFromData({
@@ -9169,14 +9158,11 @@ function renderNode(nodeObj) {
         const existingNodes = Array.isArray(board.nodes) ? board.nodes : [];
         const existingConnections = Array.isArray(board.connections) ? board.connections : [];
         const ids = new Set(existingNodes.map(n => n.id));
-        const titles = new Set(existingNodes.map(n => normalizeTitle(String(n.name || ""))));
         const result = existingNodes.slice();
         for (const node of candidates) {
-          const title = normalizeTitle(String(node.name || ""));
-          if (ids.has(node.id) || titles.has(title)) continue;
+          if (ids.has(node.id)) continue;
           result.push(node);
           ids.add(node.id);
-          titles.add(title);
         }
         return {...current,board:{...board,nodes:result,connections:existingConnections}};
       }, (error, committed) => {
@@ -9286,11 +9272,7 @@ function renderNode(nodeObj) {
       const titles = getAllTitles();
       const onBoard = new Set(nodes.map(n => normalizeTitle(n.name)));
 
-      const filtered = titles.filter(title => {
-        const matchesSearch = title.toLowerCase().includes(q);
-        const notAlreadyOnBoard = !onBoard.has(normalizeTitle(title));
-        return matchesSearch && notAlreadyOnBoard;
-      });
+      const filtered = titles.filter(title => title.toLowerCase().includes(q));
 
       movieList.innerHTML = "";
 
@@ -9317,7 +9299,8 @@ function renderNode(nodeObj) {
         });
 
         const label = document.createElement("label");
-        label.textContent = title;
+        label.textContent = onBoard.has(normalizeTitle(title))
+          ? title + " — Already on the board (allowed)" : title;
         // Clicking a title must toggle the same checkbox as clicking its square.
         label.appendChild(checkbox);
         item.appendChild(label);
@@ -9345,10 +9328,9 @@ function renderNode(nodeObj) {
 
     function addSelectedMovies() {
       if (!remoteTurnAllowed()) return;
-      // Select only movies still available; another player's changes may have
-      // removed a chosen title from the picker while it was open.
       const onBoardTitles = new Set(nodes.map(n => normalizeTitle(n.name)));
-      const checked = [...moviePickerSelectedTitles].filter(title => !onBoardTitles.has(normalizeTitle(title)));
+      const checked = [...moviePickerSelectedTitles];
+      const repeats = checked.filter(title => onBoardTitles.has(normalizeTitle(title)));
 
       if (!checked.length) {
         alert("Select at least one movie.");
@@ -9368,7 +9350,7 @@ function renderNode(nodeObj) {
       clearMovieChecks();
       closeMoviePicker();
       updateWinStatus();
-      setStatus(`${checked.length} movie${checked.length === 1 ? "" : "s"} added.`);
+      setStatus(repeats.length ? `Tsk, tsk! ${repeats.join(", ")} already on the board. Duplicate cards are allowed.` : `${checked.length} movie${checked.length === 1 ? "" : "s"} added.`);
     }
 
     function addAllVisibleMovies() {
@@ -9411,12 +9393,13 @@ function renderNode(nodeObj) {
         saveCustomTitles();
       }
 
+      const repeated = nodes.some(node => normalizeTitle(node.name) === normalizeTitle(cleaned));
       addMovieByName(cleaned);
       syncAddedMovieBoardNow();
       renderMovieList();
       closeMoviePicker();
       updateWinStatus();
-      setStatus(`Added custom title: ${cleaned}`);
+      setStatus(repeated ? `Tsk, tsk! ${cleaned} is already on the board. Duplicate cards are allowed.` : `Added custom title: ${cleaned}`);
     }
 
   function handleMovieCardAction(obj) {
@@ -9852,7 +9835,7 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
         // Restore only this room's unsaved movie cards, never the rejected link or score.
         if (remotePlayerIndex === currentPlayerIndex && movieAddRoomCode === remoteRoomCode) {
           for (const card of pendingMovieCards) {
-            if (!nodes.some(n => n.id === card.id || normalizeTitle(n.name) === normalizeTitle(card.name))) {
+            if (!nodes.some(n => n.id === card.id)) {
               createNodeFromData(card);
               movieAddPendingIds.add(card.id);
             }
@@ -13452,7 +13435,6 @@ function mergeRemoteBoards(remoteBoard, localBoard) {
   const mergedNodes = remoteNodes.map(n => ({...n}));
   const idMap = new Map();
   const byId = new Map(mergedNodes.map(n => [n.id, n]));
-  const byTitle = new Map(mergedNodes.map(n => [normalizeTitle(n.name), n]));
 
   for (const n of localNodes) {
     if (!n || !n.id || !n.name) continue;
@@ -13462,19 +13444,9 @@ function mergeRemoteBoards(remoteBoard, localBoard) {
       idMap.set(n.id, sameId.id);
       continue;
     }
-    const sameTitle = byTitle.get(normalizeTitle(n.name));
-    if (sameTitle) {
-      // Keep one shared card for the same movie, but preserve the local player's
-      // latest position and map any local connections to the shared node id.
-      sameTitle.x = n.x;
-      sameTitle.y = n.y;
-      idMap.set(n.id, sameTitle.id);
-      continue;
-    }
     const copy = {...n};
     mergedNodes.push(copy);
     byId.set(copy.id, copy);
-    byTitle.set(normalizeTitle(copy.name), copy);
     idMap.set(n.id, copy.id);
   }
 
