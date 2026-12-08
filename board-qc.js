@@ -34,7 +34,7 @@
     '#ccBoardQcDialog .ccqc-credit input{box-sizing:border-box;display:block;width:100%;max-width:28rem;margin:4px 0;padding:6px}',
     '#ccBoardQcDialog .ccqc-ok{color:#a9dc9e}',
     '#ccBoardQcDialog .ccqc-warning{color:#f3ce7e}',
-    '#ccBoardQcDialog .ccqc-verdict{font-size:clamp(1.25rem,3vw,1.5rem);line-height:1.35}',
+    '#ccBoardQcDialog .ccqc-verdict{font-size:clamp(1.5rem,3vw,1.75rem);line-height:1.35}',
     '@media(max-width:600px){#ccBoardQcDialog{padding:13px}#ccBoardQcDialog h2{font-size:19px}}'
   ].join('\n');
   document.head.appendChild(css);
