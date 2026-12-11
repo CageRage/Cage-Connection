@@ -10439,6 +10439,26 @@ async function closeBonusRound() {
   bonusCategoryChoices.querySelectorAll('button').forEach(btn => btn.disabled = true);
   activeBonus = null;
   bonusHintUsed = false;
+  if (justForfeited) showBonusForfeitReaction();
+}
+
+function showBonusForfeitReaction() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "cc-popup-themed";
+  dialog.setAttribute("aria-label", "Bonus question forfeited");
+  dialog.style.cssText = "width:min(90vw,640px);max-width:90vw;box-sizing:border-box;padding:16px;background:#2c1d13;color:white;border:2px solid #b99745;border-radius:12px;text-align:center;";
+  const image = document.createElement("img");
+  image.src = "reactions/bonus-forfeit.webp";
+  image.alt = "Nicolas Cage standing in front of a car marked LOSER";
+  image.style.cssText = "display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:0 auto 14px;border-radius:6px;";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Continue";
+  button.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove(), {once:true});
+  dialog.append(image, button);
+  document.body.appendChild(dialog);
+  dialog.showModal();
 }
 
 function resetBonusPlayUi() {
