@@ -8465,10 +8465,15 @@ function showChallengeEventModal(challenge){
     challengeEventActions.append(test,win,lose,dismissBtn);
     challengeWaiting.textContent="Open ChatGPT to run the test. Then return here and declare the result. A successful challenge removes the incorrect connection from the board.";
   }else{
+    const isOwner = remotePlayerIndex === Number(challenge.challengedPlayerIndex);
+    if (isOwner) {
+      document.getElementById("challengeEventTitle").textContent = "THE TRUST";
+      challengeEventText.innerHTML=`<h3>Even the most devoted Cage aficionados have their doubts.</h3><p><strong>${escapeHtml(challenger)}</strong> has challenged your connection:</p><p><strong>${escapeHtml(route)}</strong></p><p>Your connection will stand or fall on the evidence.</p>`;
+    }
     challengeWaiting.textContent=`Waiting for ${challenger} to declare the result…`;
     const closeBtn=document.createElement("button");
     closeBtn.type="button";
-    closeBtn.textContent="Close Challenge";
+    closeBtn.textContent=isOwner ? "I Stand by My Work" : "Close Challenge";
     closeBtn.addEventListener("click",()=>dismissChallengeSpectator(challenge));
     challengeEventActions.append(closeBtn);
   }
