@@ -8145,9 +8145,9 @@ function openWholeCageOffer(){
     openCheatDialog("ONE MOVIE OR THE WHOLE CAGE?","<p>Wikipedia is already unlocked for this player for the rest of this game. No additional charge.</p>",'<a href="https://en.wikipedia.org/wiki/Nicolas_Cage_filmography#Film" target="_blank" rel="noopener">Open Cage Filmography</a>');
     return;
   }
-  openCheatDialog("ONE MOVIE OR THE WHOLE CAGE?",
-    "<p>Just making a quick connection so you can be <em>Gone in 60 Seconds</em>? Or are you <em>Wild at Heart</em>, ready to conquer the entire board?</p><p>If you're ready to <em>Face/Off</em> against the whole Cage, sacrifice <strong>20 points</strong> to unlock Wikipedia for the rest of the game.</p><p>It may sound like a <em>Con Air</em> operation, but even the most dedicated Cage fans need backup!</p><p><strong>Are you in?</strong></p>",
-    '<button type="button" id="wholeCageNo">Gone in 60 Seconds</button><button type="button" id="wholeCageYes">Face/Off</button>'+(remoteRoomRef?'<button type="button" id="wholeCageReview">Previously purchased? Request review</button>':''));
+  openCheatDialog("National Treasure: Book of Answers",
+    "<h3>Knowledge is priceless. In your case, however, it’s twenty points.</h3><p>Just making a quick connection so you can be <em>Gone in 60 Seconds</em>? Or are you <em>Wild at Heart</em>, determined to complete the Page of Cage?</p><p>For a one-time sacrifice of <strong>20 points</strong>, unlock unlimited Wikipedia access for the remainder of the game.</p>",
+    '<button type="button" id="wholeCageNo">Gone in 60 Seconds</button><button type="button" id="wholeCageYes">Unlock the Treasure</button>'+(remoteRoomRef?'<button type="button" id="wholeCageReview">Previously purchased? Request review</button>':''));
   document.getElementById("wholeCageReview")?.addEventListener("click",()=>requestWikipediaPassReview(context));
   document.getElementById("wholeCageNo")?.addEventListener("click",()=>declineWholeCagePass(context));
   document.getElementById("wholeCageYes")?.addEventListener("click",()=>buyWholeCagePass(seat,context));
