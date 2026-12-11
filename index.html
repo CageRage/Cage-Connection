@@ -10001,6 +10001,8 @@ function showConnectionDialog(first, second, draft=null, draftMessage="") {
           await resolveDraftConflict(conflict,leftActorInput);
           return;
         }
+        if (!(await ccWarnRepeatedBridge(bridgeTitle))) return;
+if (closed) return;
         if (!(await approvedByReferee({type:"bridge",bridgeTitle,leftActor,rightActor}))) return;
         if (closed) return;
         cleanup();
@@ -12149,6 +12151,73 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
 
     // Visual etiquette only: repeated non-Cage bridge productions are permitted.
     // Calculate from saved links on every redraw so corrections clear the highlight.
+  function ccWarnRepeatedBridge(bridgeTitle) {
+  const normalize = value => String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+  const title = normalize(bridgeTitle);
+
+  const repeated = connections.some(c =>
+    c.type === "bridge" &&
+    normalize(c.bridgeTitle) === title
+  );
+
+  if (!repeated) return Promise.resolve(true);
+
+  return new Promise(resolve => {
+    const dialog = document.createElement("dialog");
+
+    dialog.style.cssText = `
+      background: #171717;
+      color: white;
+      border: 2px solid #b99745;
+      border-radius: 16px;
+      padding: 24px;
+      width: 85%;
+      max-width: 400px;
+      text-align: center;
+    `;
+
+    dialog.innerHTML = `
+      <h2 style="color:#d4af37">
+        Questionable Cage Etiquette
+      </h2>
+      <h3>“Legal? Yes. Inspired? Hardly.”</h3>
+      <p>You've already used this movie as a bridge.
+      You may proceed, but Nic expected more from you.</p>
+      <button id="ccReconsider">Reconsider</button>
+      <button id="ccProceed"
+        style="background:#b99745;color:#111">
+        Proceed Shamelessly
+      </button>
+    `;
+
+    document.body.appendChild(dialog);
+
+    const finish = proceed => {
+      dialog.close();
+      dialog.remove();
+      resolve(proceed);
+    };
+
+    dialog.querySelector("#ccReconsider")
+      .onclick = () => finish(false);
+
+    dialog.querySelector("#ccProceed")
+      .onclick = () => finish(true);
+
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      finish(false);
+    });
+
+    dialog.showModal();
+  });
+}
     function ccRepeatedNonCageBridges() {
       const normProduction = value => String(value||"").normalize("NFKD")
         .replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
