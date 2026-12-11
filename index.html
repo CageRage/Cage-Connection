@@ -7637,7 +7637,12 @@ function validateSharedActor(movieA, movieB, actorName) {
       message: "Nicolas Cage cannot be used as the shared actor."
     };
   }
-
+  if (typeof window.ccRefereeCheckBeforeSave === "function") {
+    return {
+      status: "valid",
+      message: "Verification delegated to Automatic Referee."
+    };
+  }
   const inA = movieHasActor(movieA, actor);
   const inB = movieHasActor(movieB, actor);
 
