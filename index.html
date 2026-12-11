@@ -11582,7 +11582,11 @@ function clearFocus() {
 async function deleteConnection(connectionId, silent = false, breakMessage = "Connection removed.", wrong = false, options = {}) {
       if(remoteRoomRef){
         const link=connections.find(c=>c.id===connectionId);if(!link)return false;
-        if(link.owner!==wholeCageSeat()){setStatus("Only the connection owner can remove it.");return false;}
+        if(link.owner!==wholeCageSeat()){
+          setStatus("Only the connection owner can remove it.");
+          openCheatDialog("Lord of the Board", "<h3>Respect the territory of your fellow players.</h3><p>If you question their connections, challenge them. Destruction is not your prerogative.</p><p>You can only break your own connections.</p>");
+          return false;
+        }
         const version=Number.isSafeInteger(link.editVersion)?link.editVersion:0;
         if(options.expectedVersion!==undefined&&options.expectedVersion!==version){setStatus("The existing connection changed before it could be broken.");return false;}
         try{
