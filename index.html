@@ -4055,19 +4055,19 @@ body[data-card-size="compact"] #surface .node::before {
 </style>
 <style id="ccMovieSearchHighlightStyle">
 /* Search emphasis changes paint only; card geometry and board data stay intact. */
-body[data-card-size] #surface .node.cc-search-match {
+#surface .node.cc-search-match {
   border-color: #ffd54a !important;
-  outline: 3px solid #ffe079;
-  outline-offset: 3px;
+  outline: 5px solid #ffe079 !important;
+  outline-offset: 4px !important;
   box-shadow: 0 0 10px 4px rgba(255, 207, 51, .85), 0 0 26px 7px rgba(255, 190, 25, .5) !important;
   opacity: 1 !important;
 }
-body[data-card-size] #surface .node.cc-search-match.cc-search-pulse { animation: ccMovieSearchPulse .65s ease-out 2; }
+#surface .node.cc-search-match.cc-search-pulse { animation: ccMovieSearchPulse .65s ease-out 2; }
 @keyframes ccMovieSearchPulse {
   50% { outline-color: #fff5c4; box-shadow: 0 0 16px 7px rgba(255, 220, 90, .95), 0 0 34px 10px rgba(255, 190, 25, .6); }
 }
 @media (prefers-reduced-motion: reduce) {
-  body[data-card-size] #surface .node.cc-search-match.cc-search-pulse { animation: none; }
+  #surface .node.cc-search-match.cc-search-pulse { animation: none; }
 }
 </style>
 </head>
@@ -8827,7 +8827,7 @@ function findMovie() {
   const search = box.value.trim().toLowerCase();
 
   if (!search) {
-    alert("Type a movie title first.");
+    openCheatDialog("Find Movie", "<p>Type a movie title first.</p>");
     return;
   }
 
@@ -8836,7 +8836,7 @@ function findMovie() {
   );
 
   if (!matches.length) {
-    alert("No matching movie found.");
+    openCheatDialog("Movie Not Found", "<p>No matching movie found on the board.</p>");
     return;
   }
 
@@ -15424,7 +15424,7 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=uniform-review-1" defer></script>
+<script src="board-qc.js?v=actionable-review-2" defer></script>
 <script src="board-qc-online.js?v=persistent-referee-2" defer></script>
 <script src="board-referee-trial.js?v=persistent-referee-2" defer></script>
 </body>
