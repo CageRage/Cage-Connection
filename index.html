@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">'ussindianapolis',   // USS Indianapolis: Men of Courage
-'badleiutenant', // Bad Lieutenant: Port of Call New Orleans
+<html lang="en">
 <head>
   <link rel="icon" type="image/png" href="cage-connection-icon.png">
 <link rel="apple-touch-icon" href="cage-connection-icon.png">
@@ -5352,7 +5351,7 @@ async function loadPosterCatalog() {
       const deduped = [];
 
       for (const title of merged) {
-        const key = normalizeTitle(title);
+        const key = movieCardKey(title);
         if (!key || seen.has(key)) continue;
         seen.add(key);
         deduped.push(title);
@@ -9463,7 +9462,7 @@ function renderNode(nodeObj) {
         alert("Déjà Cage! This movie is already on the board. Duplicate cards are not allowed.");
         return;
       }
-      const existsInList = getAllTitles().some(title => normalizeTitle(title) === normalizeTitle(cleaned));
+      const existsInList = getAllTitles().some(title => movieCardKey(title) === movieCardKey(cleaned));
 
       if (!existsInList) {
         customTitles.push(cleaned);
