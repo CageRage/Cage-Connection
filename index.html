@@ -9094,10 +9094,17 @@ function renderNode(nodeObj) {
       nodes.forEach(renderNode);
     }
 
+    function movieCardKey(title) {
+      const key = posterMatchKey(title);
+      const aliases = {badleiutenant:"badlieutenantportofcallneworleans",badlieutenant:"badlieutenantportofcallneworleans",cityofangles:"cityofangels",cottonclub:"thecottonclub",frozenground:"thefrozenground",ghostrider2:"ghostriderspiritofvengeance",jiujutsiu:"jiujitsu",thegunslingers:"gunslingers",ussindianapolis:"ussindianapolismenofcourage"};
+      return aliases[key] || key;
+    }
+
     function addMovieByName(name, position = null) {
       if (!name || !name.trim()) return null;
 
       const cleaned = name.trim();
+      if (nodes.some(n => movieCardKey(n.name) === movieCardKey(cleaned))) return null;
       const point = position || getNextGridPosition();
 
       const created = createNodeFromData({
@@ -9169,14 +9176,18 @@ function renderNode(nodeObj) {
         const existingNodes = Array.isArray(board.nodes) ? board.nodes : [];
         const existingConnections = Array.isArray(board.connections) ? board.connections : [];
         const ids = new Set(existingNodes.map(n => n.id));
+        const titles = new Set(existingNodes.map(n => movieCardKey(n.name)));
         const result = existingNodes.slice();
         for (const node of candidates) {
           if (ids.has(node.id)) continue;
+          const title = movieCardKey(node.name);
+          if (titles.has(title)) continue;
           result.push(node);
           ids.add(node.id);
+          titles.add(title);
         }
         return {...current,board:{...board,nodes:result,connections:existingConnections}};
-      }, (error, committed) => {
+      }, (error, committed, snapshot) => {
         movieAddInFlight = false;
         if (roomAtStart !== remoteRoomCode || refAtStart !== remoteRoomRef) return;
         if (error || !committed) {
@@ -9190,9 +9201,18 @@ function renderNode(nodeObj) {
           movieAddPendingIds.clear();
           return;
         }
+        const savedIds = new Set((snapshot?.val()?.board?.nodes || []).map(n => n.id));
+        const rejected = new Set();
         for (const id of pending) {
           movieAddPendingIds.delete(id);
-          movieAddCommittedIds.add(id);
+          if (savedIds.has(id)) movieAddCommittedIds.add(id);
+          else rejected.add(id);
+        }
+        if (rejected.size) {
+          for (const node of nodes) if (rejected.has(node.id)) node.el.remove();
+          nodes = nodes.filter(node => !rejected.has(node.id));
+          saveBoard(); redrawNodes(); draw(); renderMovieList(); updateWinStatus();
+          setStatus("Déjà Cage: Duplicate movie cards are not allowed.");
         }
         if (movieAddPendingIds.size) syncAddedMovieBoardNow();
       }, false);
@@ -9281,7 +9301,7 @@ function renderNode(nodeObj) {
       }
       const q = movieSearch.value.trim().toLowerCase();
       const titles = getAllTitles();
-      const onBoard = new Set(nodes.map(n => normalizeTitle(n.name)));
+      const onBoard = new Set(nodes.map(n => movieCardKey(n.name)));
 
       const filtered = titles.filter(title => title.toLowerCase().includes(q));
 
@@ -9303,15 +9323,18 @@ function renderNode(nodeObj) {
         checkbox.type = "checkbox";
         checkbox.value = title;
         checkbox.className = "movie-check";
-        checkbox.checked = moviePickerSelectedTitles.has(title);
+        const alreadyOnBoard = onBoard.has(movieCardKey(title));
+        checkbox.disabled = alreadyOnBoard;
+        if (alreadyOnBoard) moviePickerSelectedTitles.delete(title);
+        checkbox.checked = !alreadyOnBoard && moviePickerSelectedTitles.has(title);
         checkbox.addEventListener("change", () => {
           if (checkbox.checked) moviePickerSelectedTitles.add(title);
           else moviePickerSelectedTitles.delete(title);
         });
 
         const label = document.createElement("label");
-        label.textContent = onBoard.has(normalizeTitle(title))
-          ? title + " — Already on the board (allowed)" : title;
+        label.textContent = alreadyOnBoard
+          ? title + " — Already on the board" : title;
         // Clicking a title must toggle the same checkbox as clicking its square.
         label.appendChild(checkbox);
         item.appendChild(label);
@@ -9321,9 +9344,9 @@ function renderNode(nodeObj) {
 
     function selectAllVisibleMovies() {
       // Select every available title, not just titles matching the search filter.
-      const onBoard = new Set(nodes.map(n => normalizeTitle(n.name)));
+      const onBoard = new Set(nodes.map(n => movieCardKey(n.name)));
       getAllTitles().forEach(title => {
-        if (!onBoard.has(normalizeTitle(title))) moviePickerSelectedTitles.add(title);
+        if (!onBoard.has(movieCardKey(title))) moviePickerSelectedTitles.add(title);
       });
       // Keep the checkboxes currently displayed in sync with the selection.
       movieList.querySelectorAll(".movie-check").forEach(cb => {
@@ -9339,9 +9362,13 @@ function renderNode(nodeObj) {
 
     function addSelectedMovies() {
       if (!remoteTurnAllowed()) return;
-      const onBoardTitles = new Set(nodes.map(n => normalizeTitle(n.name)));
-      const checked = [...moviePickerSelectedTitles];
-      const repeats = checked.filter(title => onBoardTitles.has(normalizeTitle(title)));
+      const onBoardTitles = new Set(nodes.map(n => movieCardKey(n.name)));
+      const checked = [...moviePickerSelectedTitles].filter(title => {
+        const key = movieCardKey(title);
+        if (onBoardTitles.has(key)) return false;
+        onBoardTitles.add(key);
+        return true;
+      });
 
       if (!checked.length) {
         alert("Select at least one movie.");
@@ -9361,15 +9388,20 @@ function renderNode(nodeObj) {
       clearMovieChecks();
       closeMoviePicker();
       updateWinStatus();
-      setStatus(repeats.length ? `Tsk, tsk! ${repeats.join(", ")} already on the board. Duplicate cards are allowed.` : `${checked.length} movie${checked.length === 1 ? "" : "s"} added.`);
+      setStatus(`${checked.length} movie${checked.length === 1 ? "" : "s"} added.`);
     }
 
     function addAllVisibleMovies() {
       if (!remoteTurnAllowed()) return;
       // Add every catalog title that is not already on the board, even when
       // the search box is filtering the picker down to a subset.
-      const onBoard = new Set(nodes.map(n => normalizeTitle(n.name)));
-      const allAvailable = getAllTitles().filter(title => !onBoard.has(normalizeTitle(title)));
+      const onBoard = new Set(nodes.map(n => movieCardKey(n.name)));
+      const allAvailable = getAllTitles().filter(title => {
+        const key = movieCardKey(title);
+        if (onBoard.has(key)) return false;
+        onBoard.add(key);
+        return true;
+      });
 
       if (!allAvailable.length) {
         alert("All available movies are already on the board.");
@@ -9397,6 +9429,10 @@ function renderNode(nodeObj) {
       if (!name || !name.trim()) return;
 
       const cleaned = name.trim();
+      if (nodes.some(node => movieCardKey(node.name) === movieCardKey(cleaned))) {
+        alert("Déjà Cage! This movie is already on the board. Duplicate cards are not allowed.");
+        return;
+      }
       const existsInList = getAllTitles().some(title => normalizeTitle(title) === normalizeTitle(cleaned));
 
       if (!existsInList) {
@@ -9404,13 +9440,12 @@ function renderNode(nodeObj) {
         saveCustomTitles();
       }
 
-      const repeated = nodes.some(node => normalizeTitle(node.name) === normalizeTitle(cleaned));
       addMovieByName(cleaned);
       syncAddedMovieBoardNow();
       renderMovieList();
       closeMoviePicker();
       updateWinStatus();
-      setStatus(repeated ? `Tsk, tsk! ${cleaned} is already on the board. Duplicate cards are allowed.` : `Added custom title: ${cleaned}`);
+      setStatus(`Added custom title: ${cleaned}`);
     }
 
   function handleMovieCardAction(obj) {
