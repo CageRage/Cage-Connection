@@ -4528,11 +4528,12 @@ body[data-card-size] #surface .node.cc-search-match.cc-search-pulse { animation:
 <div id="actorReuseOverlay" class="hidden" role="presentation">
   <div id="actorReuseDialog" class="cc-popup-themed" role="dialog" aria-modal="true" aria-labelledby="actorReuseTitle">
     <h2 id="actorReuseTitle">Not So Fast, Getting Furious</h2>
+    <h2 id="actorReuseWitty">He has already given you a performance. Do not ask for an encore.</h2>
     <p id="actorReuseText"></p>
-<p id="actorReuseWitty" style="color:#ffd54a">“He has already given you a performance. Do not ask for an encore.”</p>    <p id="actorReuseOwnership" style="font-size:17px"></p>
+    <p id="actorReuseOwnership" style="font-size:17px"></p>
     <div id="actorReuseActions">
       <button type="button" id="actorReuseBreak">Break Existing Connection</button>
-      <button type="button" id="actorReuseChange">Change New Connection</button>
+      <button type="button" id="actorReuseChange">Reconsider</button>
     </div>
   </div>
 </div>
@@ -9492,7 +9493,7 @@ function showActorReuseWarning(conflict, keepDraft=false){
       `${conflict.actor} has already been used with ${conflict.movie} in ${link.a?.name||"Movie"} ↔ ${link.b?.name||"Movie"}.`;
     const permitted=!remoteRoomRef||link.owner===wholeCageSeat();
     document.getElementById("actorReuseOwnership").textContent=permitted
-      ? (keepDraft ? "Break Existing Connection removes the connection shown above and brings you back to your new connection with everything you entered. Click Save Connection to add it to the board." : "Break the old connection or change your new one.")
+      ? (keepDraft ? "Break the existing connection or revise your new one. Your draft will be preserved either way. Click Save Connection when ready." : "Break the old connection or change your new one.")
       : "Only the existing connection's owner can break it. Change your new connection instead.";
     breaker.disabled=!permitted;
     overlay.classList.remove("hidden");
