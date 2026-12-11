@@ -10567,6 +10567,12 @@ function resetBonusPlayUi() {
   bonusCancelBtn.textContent = "Close Bonus Round";
 }
 
+function showRepeatedBonusWarning() {
+  openCheatDialog("A LITTLE TOO WILD AT HEART", "<h3>One performance per turn. Even I have my limits.</h3><p>You’ve already used your Bonus opportunity this turn.</p>");
+  const close = document.getElementById("cheatCloseBtn");
+  if (close) close.textContent = "I’ll Be Patient";
+}
+
 async function openBonusRound() {
   showBonusHistoryCount();
   clearTimeout(liveBonusSelectedTimer);
@@ -10581,7 +10587,9 @@ async function openBonusRound() {
     bonusChooser.style.display = "block";
     bonusPlay.classList.add("hidden");
     bonusPlay.style.display = "none";
-    bonusSubtitle.textContent = `${me.name}: Bonus Round has already been used this turn.`;
+    bonusSubtitle.textContent = "You’ve already used your Bonus opportunity this turn.";
+    bonusOverlay.classList.add("hidden");
+    showRepeatedBonusWarning();
     bonusPointChoices.querySelectorAll("button").forEach(btn => btn.disabled = true);
     bonusCategoryChoices.querySelectorAll("button").forEach(btn => btn.disabled = true);
     bonusCloseBtn.textContent = "Close Bonus Round";
@@ -10812,7 +10820,9 @@ function showBonusHistoryCount() {
 async function startBonusCategory(category) {
   if (bonusQuestionDrawPending) return;
   if (bonusUsedThisTurn) {
-    bonusSubtitle.textContent = "Bonus Round has already been used this turn.";
+    bonusSubtitle.textContent = "You’ve already used your Bonus opportunity this turn.";
+    bonusOverlay.classList.add("hidden");
+    showRepeatedBonusWarning();
     return;
   }
   if (![1, 3, 5].includes(Number(selectedBonusPointLevel))) return;
