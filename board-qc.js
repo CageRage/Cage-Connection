@@ -137,23 +137,23 @@
       const ambiguous=distinctIds.size>1 || (distinctIds.size>0&&item.uses.some(x=>!x.productionId));
       if(ambiguous) {
         warnings.push({title:'Production identity needs review',detail:item.title+
-          ' appears '+total+' times under a shared title, but production identifiers differ or are missing. Confirm whether these refer to the same film or television program.',targets:[item.title]});
+          ' appears '+total+' times under a shared title, but production identifiers differ or are missing. Confirm whether these refer to the same film or television program.',targets:[...new Set(item.uses.flatMap(use=>use.kind==='board'?[item.title]:(endpointsByLink.get(use.connectionId)||[])))]});
         continue;
       }
       if(boards.length>1) {
         warnings.push({title:'Tsk, tsk! Repeated board movie',
-          detail:item.title+' is on the board '+boards.length+' times. Multiple cards are allowed.',
-          targets:[item.title]});
+          detail:item.title+' is on the board '+boards.length+' times. Duplicate movie cards are not allowed.',
+          targets:[...new Set(item.uses.flatMap(use=>use.kind==='board'?[item.title]:(endpointsByLink.get(use.connectionId)||[])))]});
       }
       if(cageFilm && bridges.length) {
         addIssue('Prohibited Cage movie reuse',item.title+' appears '+total+
-          ' times as a board movie or bridge. A Nicolas Cage movie may not also be reused as a bridge.',[item.title]);
+          ' times as a board movie or bridge. A Nicolas Cage movie may not also be reused as a bridge.',[...new Set(item.uses.flatMap(use=>use.kind==='board'?[item.title]:(endpointsByLink.get(use.connectionId)||[])))]);
       } else if(bridges.length>1) {
         warnings.push({title:'Questionable Etiquette — repeated production',
           detail:item.title+' has been used '+bridges.length+
           ' times. Perfectly legal, of course. One does wonder whether you have seen any other films.'+
           (!distinctIds.size?' Confirm that these refer to the same production, not different works sharing a title.':''),
-          targets:[item.title]});
+          targets:[...new Set(item.uses.flatMap(use=>use.kind==='board'?[item.title]:(endpointsByLink.get(use.connectionId)||[])))]});
       }
     }
     const groups=new Map();
@@ -191,7 +191,7 @@
       if(edgeCount>=part.length && part.length>0)cyclic.push(part);
     }
     if(cyclic.length)addIssue('Circular connection(s)',cyclic.length+' component(s) contain a loop. This is a layout warning, not necessarily an invalid play.',cyclic.flatMap(part=>part.slice(0,2).map(id=>byId.get(id)?.name)));
-    if(isolated.length)warnings.push({title:'Unconnected movies',detail:isolated.length+' board movie(s) have no links.',targets:isolated.slice(0,10).map(n=>n.name)});
+    if(isolated.length)warnings.push({title:'Unconnected movies',detail:isolated.length+' board movie(s) have no links.',targets:isolated.map(n=>n.name)});
     const connectedParts=components.filter(part=>part.some(id=>(degrees.get(id)||0)>0));
     if(connectedParts.length>1){
       const chains=connectedParts.map((part,index)=>{
@@ -943,9 +943,9 @@
           const endpoints=chain.endpoints||[];
           const label=endpoints.length ? endpoints.map(esc).join(' ↔ ') : 'No endpoints (loop)';
           return '<div class="ccqc-chain"><strong>Chain '+chain.number+' — '+chain.size+' movies</strong><p>'+label+'</p>'+
-            endpoints.map(t=>'<button type="button" data-qc-find="'+esc(t)+'">Find '+esc(t)+'</button>').join('')+'</div>';
+            endpoints.map(t=>'<button type="button" data-qc-find="'+esc(t)+'">Locate '+esc(t)+' on board</button>').join('')+'</div>';
         }).join('')
-      : [...new Set(issue.targets||[])].filter(Boolean).slice(0,5).map(t=>'<button type="button" data-qc-find="'+esc(t)+'">Find '+esc(t)+'</button>').join('');
+      : [...new Set(issue.targets||[])] .filter(Boolean).map(t=>'<button type="button" data-qc-find="'+esc(t)+'">Locate '+esc(t)+' on board</button>').join('');
     return '<div class="ccqc-issue"><strong class="'+(level==='warn'?'ccqc-warning':'')+'">'+esc(issue.title)+'</strong><p>'+esc(issue.detail)+'</p>'+chainRows+(issue.credits||'')+'</div>';
   }
   function creditHtml(check) {
@@ -1191,7 +1191,7 @@
     if(overlay)overlay.remove();
     overlay=document.createElement('div');overlay.id='ccBoardQcOverlay';
     overlay.innerHTML='<section id="ccBoardQcDialog" role="dialog" aria-modal="true" aria-label="Verify the Entire Board">'+
-    '<div class="ccqc-top"><h2>VERIFY THE ENTIRE BOARD</h2><button type="button" data-qc-export>Export for Independent Verification</button><button type="button" data-qc-proof>Download Board Proof</button><button type="button" data-qc-close>Close</button></div>'+
+    '<div class="ccqc-top"><h2>Verify the Entire Board</h2><button type="button" data-qc-export>Export for Independent Verification</button><button type="button" data-qc-proof>Download Board Proof</button><button type="button" data-qc-close>Close</button></div>'+
     '<div class="ccqc-stats">'+[['Connections',r.links.length],['Board movies',r.movies.length],['Chains / components',r.components.length],['Endpoints',r.ends.length]].map(a=>'<div class="ccqc-stat"><strong>'+a[1]+'</strong>'+a[0]+'</div>').join('')+'</div>'+
     '<p class="ccqc-muted">'+(confirmationRoom()?'New confirmations are shared with players in this room. Only the player who shared a confirmation can remove it.':'Confirmations are saved in this browser.')+'</p>'+
     '<p class="ccqc-verdict" role="status"><strong>'+esc(boardVerdict(r,v))+'</strong></p>'+
@@ -1220,6 +1220,7 @@
     if(!n){show();return;}
     if(typeof clearMovieSearchHighlight==='function')clearMovieSearchHighlight();
     if(n.el){n.el.classList.add('cc-search-match','cc-search-pulse');setTimeout(()=>n.el?.classList.remove('cc-search-pulse'),1400);}
+    if(typeof bringToFront==='function'&&n.el)bringToFront(n.el);
     if(typeof centerOnNode==='function')centerOnNode(n);
     if(typeof setStatus==='function')setStatus('QC found: '+n.name);
   }
