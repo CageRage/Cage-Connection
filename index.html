@@ -9428,7 +9428,8 @@ function renderNode(nodeObj) {
       });
 
       if (!allAvailable.length) {
-        alert("All available movies are already on the board.");
+        openCheatDialog("NEXT", "<p>Every available Cage movie is now on the board.</p><p>Adding them was the easy part. Connecting them is what comes <strong>NEXT</strong>.</p>");
+        document.getElementById("cheatCloseBtn").textContent = "Let's Begin";
         return;
       }
 
