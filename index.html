@@ -5145,6 +5145,7 @@ if (board) {
 }
 
     function setStatus(text, emphasize = false) {
+      syncChallengeButton();
       statusText.textContent = text;
       statusText.toggleAttribute("data-board-progress", emphasize);
       updateScoreDisplay();
@@ -7853,7 +7854,21 @@ function handlePosterEdit(nodeObj) {
   draw();
   setStatus(`Poster updated for ${nodeObj.name}.`);
 }
+    function syncChallengeButton() {
+      const button = document.getElementById("mainChallengeButton");
+      if (!button) return;
+      button.setAttribute("aria-pressed", String(challengeMode));
+      button.title = challengeMode ? "Select the connection line or label; click again to cancel" : "Challenge a connection";
+      button.lastElementChild.textContent = challengeMode ? "Select Connection to Challenge" : "Challenge";
+      button.style.outline = challengeMode ? "3px solid #ffd54a" : "";
+      button.style.outlineOffset = challengeMode ? "-3px" : "";
+    }
     function startChallengeMode() {
+    if (challengeMode) {
+      challengeMode = false;
+      setStatus("Challenge cancelled.");
+      return;
+    }
     breakConnectionMode = false;
 challengeMode = true;
   castLookupMode = false;
@@ -7862,7 +7877,7 @@ challengeMode = true;
   connectFirstNode = null;
   clearNodeStates();
   setStatus("Challenge mode ON. Click the connection LINE or LABEL—not a movie card.");
-  openCheatDialog("Challenge Mode", "<p>Select the <strong>actual connection line or its label</strong> between the two movie cards you want to challenge—not either movie card.</p><p>Close this message, then tap or click that connection.</p>");
+  syncChallengeButton();
 }
 
 
@@ -8377,6 +8392,7 @@ function showChallengeEventModal(challenge){
   }
   if (String(challenge.id) === dismissedChallengeId) return;
   displayedChallengeId=String(challenge.id || "");
+  document.getElementById("challengeEventTitle").textContent = "Connection Challenged";
   const challengerIndex=Number(challenge.challengerIndex);
   const challenger=players[challengerIndex]?.name||`Player ${challengerIndex+1}`;
   const route=challenge.route||"This connection";
@@ -8458,6 +8474,7 @@ function challengeConnection(connectionId) {
   const c = connections.find(x => x.id === connectionId);
   if (!c) return;
   challengeMode = false;
+  syncChallengeButton();
   const challengerIndex = currentPlayerIndex;
   const ownerIndex =
     typeof c.owner === "number" ? c.owner : null;
@@ -8494,18 +8511,20 @@ function challengeConnection(connectionId) {
 
 function showChallengeConfirmModal(challenge){
   if(!challengeEventOverlay||!challengeEventText||!challengeEventActions||!challengeWaiting)return;
-  challengeEventText.innerHTML=`Challenge <strong>${escapeHtml(challenge.route)}</strong>?`;
+  document.getElementById("challengeEventTitle").textContent = "FACE/OFF";
+  const solo = players.filter(p=>p&&p.name).length === 1;
+  challengeEventText.innerHTML=`<h3>You dare question this connection?</h3><p><strong>${escapeHtml(challenge.route)}</strong></p>${solo ? "<p>Verify this connection without changing points or the board.</p>" : "<p>If you’re right, your opponent loses twice the connection’s point value.</p><p>If you’re wrong, you lose 3 points.</p>"}`;
   challengeEventActions.innerHTML="";
-  challengeWaiting.textContent="The other player will be notified only after you confirm.";
+  challengeWaiting.textContent=solo ? "" : "The other player will be notified only after you confirm.";
 
   const confirmBtn=document.createElement("button");
   confirmBtn.type="button";
-  confirmBtn.textContent="Challenge this connection";
+  confirmBtn.textContent="Challenge";
   confirmBtn.addEventListener("click",()=>commitChallengeEvent(challenge));
 
   const cancelBtn=document.createElement("button");
   cancelBtn.type="button";
-  cancelBtn.textContent="Cancel";
+  cancelBtn.textContent="Reconsider";
   cancelBtn.addEventListener("click",()=>{
     hideChallengeEventModal();
     setStatus("Challenge cancelled.");
@@ -8517,6 +8536,7 @@ function showChallengeConfirmModal(challenge){
 
 function showSoloChallengeVerification(challenge){
   if(!challengeEventOverlay||!challengeEventText||!challengeEventActions||!challengeWaiting)return;
+  document.getElementById("challengeEventTitle").textContent = "Connection Verification";
   const route=challenge.route||"This connection";
   let prompt="";
   if(challenge.type==="shared"){
@@ -12318,6 +12338,7 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
     }
 
     function draw() {
+      syncChallengeButton();
       ccConnectionDetailsClose();
       svg.innerHTML = "";
       surface.querySelectorAll(".cc-movie-alias").forEach(tile=>tile.remove());
