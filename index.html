@@ -4607,6 +4607,7 @@ body[data-card-size] #surface .node.cc-search-match.cc-search-pulse { animation:
 <div id="challengeResultOverlay" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:27000;padding:20px">
   <div class="cc-popup-themed" role="dialog" aria-modal="true" aria-labelledby="challengeResultTitle" style="width:min(520px,92vw);background:#171717;border:2px solid #b78a24;border-radius:14px;padding:26px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.55)">
     <h2 id="challengeResultTitle">Challenge Result</h2>
+    <h3 id="challengeResultSubtitle" hidden></h3>
     <p id="challengeResultText" style="font-size:22px;line-height:1.5"></p>
     <button type="button" id="challengeResultOK">OK</button>
   </div>
@@ -8272,10 +8273,13 @@ function displayChallengeResultNotice(notice){
   }
   activeChallengeResultId=String(notice.id);
   const won=notice.result==="won";
-  document.getElementById("challengeResultTitle").textContent=won ? "Challenge Successful" : "Challenge Unsuccessful";
+  document.getElementById("challengeResultTitle").textContent=won ? "Challenge Successful" : "INCONCEIVABLE!";
+  const subtitle = document.getElementById("challengeResultSubtitle");
+  subtitle.hidden = won;
+  subtitle.textContent = won ? "" : "You came seeking justice. You left three points poorer.";
   document.getElementById("challengeResultText").textContent=won
     ? `${notice.route || "Connection"}: connection broken. ${notice.challengedPlayer || "The challenged player"} loses ${notice.penalty || 0} points.`
-    : `${notice.route || "Connection"}: connection stands. ${notice.challenger || "The challenger"} loses 3 points.`;
+    : `${notice.route || "Connection"}: challenge unsuccessful. The connection stands. ${notice.challenger || "The challenger"} loses 3 points.`;
   overlay.classList.remove("hidden");
 }
 document.getElementById("challengeResultOK")?.addEventListener("click", async () => {
