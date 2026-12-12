@@ -4392,8 +4392,11 @@ body[data-card-size="compact"] #surface .node::before {
           <span class="online-kicker">INVITE LINK</span>
           <input id="onlineInviteLink" type="text" readonly style="width:100%;box-sizing:border-box;padding:9px;background:#0c0e12;color:#fff;border:1px solid #4a4f59;font-size:14px" />
         </div>
+        <div style="flex:1 1 100%;min-width:0"><label for="onlineInvitePhone">Invite by text (optional US mobile number)</label><input id="onlineInvitePhone" type="tel" inputmode="tel" autocomplete="off" placeholder="Recipient mobile number" /><button type="button" onclick="textGameInvitation()">Open Text Invitation</button><p style="font-size:12px">Opens your messaging app with the invitation ready to send. The recipient must separately opt in to game alerts.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="online-primary" onclick="copyInviteLink()">Copy Invite Link</button>
+          <button type="button" onclick="copyGameInvitation()">Copy Game Invitation</button>
+          <button type="button" onclick="shareGameInvitation()">Share Invitation</button>
           <button type="button" class="online-primary" onclick="saveRemoteGameNow()">Save Game</button>
           <button id="skipCurrentPlayerButton" type="button" onclick="skipCurrentPlayerForThem()">Skip Current Player's Turn</button>
           <button id="removePlayerButton" type="button" onclick="removeRemotePlayer()" style="display:none">Remove Player 2</button>
@@ -13551,6 +13554,11 @@ const CANONICAL_GAME_URL=window.location.origin+window.location.pathname;
 function makeInviteLink(code=remoteRoomCode){const clean=cleanRoomCode(code);return clean?`${CANONICAL_GAME_URL}?room=${encodeURIComponent(clean)}`:CANONICAL_GAME_URL}
 function refreshInviteLink(){const el=document.getElementById("onlineInviteLink");if(el)el.value=remoteRoomCode?makeInviteLink(remoteRoomCode):""}
 async function copyInviteLink(){if(!remoteRoomCode){setOnlineMessage("Create or join a room first.");return}const link=makeInviteLink(remoteRoomCode);const el=document.getElementById("onlineInviteLink");if(el)el.value=link;let copied=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(link);copied=true}}catch{}if(!copied&&el){try{el.focus();el.select();copied=document.execCommand("copy")}catch{}}setOnlineMessage(copied?`Invite link copied for room ${remoteRoomCode}.`:`Invite link ready below. Send it to Player 2.`)}
+function gameInvitationText(code,name,link){return (name||"A fellow Cage aficionado")+" has invited you to play Cage Connection!\n\nYour journey through the Page of Cage awaits.\n\nJoin here:\n"+link+"\n\nRoom code: "+code;}
+function currentGameInvitation(){const code=cleanRoomCode(remoteRoomCode);if(code.length!==6)return null;return gameInvitationText(code,players[remotePlayerIndex]?.name,makeInviteLink(code));}
+async function copyGameInvitation(){const text=currentGameInvitation();if(!text){setOnlineMessage("Create or join a room first.");return;}try{await navigator.clipboard.writeText(text);setOnlineMessage("Complete game invitation copied.");}catch{const field=document.createElement("textarea");field.value=text;document.body.append(field);field.select();let copied=false;try{copied=document.execCommand("copy");}catch{}field.remove();setOnlineMessage(copied?"Complete game invitation copied.":"Could not copy the invitation. Use Copy Invite Link instead.");}}
+async function shareGameInvitation(){const text=currentGameInvitation();if(!text)return;if(navigator.share){try{await navigator.share({text});return;}catch(e){if(e.name==="AbortError")return;}}await copyGameInvitation();}
+function textGameInvitation(){const text=currentGameInvitation();if(!text)return;const raw=String(document.getElementById("onlineInvitePhone")?.value||"").replace(/\\D/g,"");const digits=raw.length===11&&raw.startsWith("1")?raw.slice(1):raw;if(!/^[2-9]\\d{2}[2-9]\\d{6}$/.test(digits)){setOnlineMessage("Enter a valid US mobile number for the invitation.");return;}const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);window.location.href="sms:+1"+digits+(ios?"&":"?")+"body="+encodeURIComponent(text);setOnlineMessage("Send the prepared invitation in your messaging app. No text has been sent by Cage Connection.");}
 function applyInviteFromUrl(){try{const params=new URLSearchParams(window.location.search);const code=cleanRoomCode(params.get("room"));if(code.length!==6)return;const join=document.getElementById("onlineJoinCode");if(join)join.value=code;const resume=document.getElementById("onlineResumeCode");if(resume&&!resume.value)resume.value=code;openOnlinePanel();setOnlineMessage(`Invitation loaded for room ${code}. Enter your name and click Join Game.`);setTimeout(()=>{const name=document.getElementById("onlineJoinName");if(name)name.focus()},0)}catch(err){console.error("Invite link parsing failed",err)}}
 function makeRoomCode(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let o="";const r=new Uint32Array(6);crypto.getRandomValues(r);for(let i=0;i<6;i++)o+=c[r[i]%c.length];return o}
 function saveRemoteSession(){if(!remoteRoomCode||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers)return;try{localStorage.setItem(REMOTE_SESSION_KEY,JSON.stringify({code:remoteRoomCode,playerIndex:remotePlayerIndex,name:players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`,roomRoot:remoteRoomRoot}))}catch{}}
@@ -13860,7 +13868,8 @@ async function createRemoteGame(soloMode=false){
     setOnlineMessage(soloMode ? `Solo game ${code} ready. You can invite Player 2 later.` : `Private room ${code} created. Share this code with Player 2.`);
     setStatus(soloMode ? `Solo game ready — ${players[0].name} goes first.` : `Room ${code} created. Invite Player 2 when ready.`);
     await registerGameSms(code, "onlineCreate");
-    finishRemoteConnection("onlineCreate");
+    openOnlinePanel();
+    setOnlineMessage("Room "+code+" is ready. Share or text the invitation below. If you requested game alerts, complete your phone verification first.");
   }catch(error){console.error(error);setOnlineMessage(`Create failed: ${error.message||error}`)}
 }
 async function joinRemoteGame(){
@@ -13953,7 +13962,7 @@ async function autoResumeRemoteSession(){
     if(remoteRoomCode||!remoteDb)return;
     const params=new URLSearchParams(window.location.search);
     const inviteCode=cleanRoomCode(params.get("room"));
-    if(inviteCode.length===6)return;
+    if(inviteCode.length===6){applyInviteFromUrl();return;}
     const x=getRemoteSession();
     if(!x||cleanRoomCode(x.code).length!==6||![0,1,2,3].includes(Number(x.playerIndex)))return;
     setStatus(`Reconnecting to room ${cleanRoomCode(x.code)}…`);
