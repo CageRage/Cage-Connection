@@ -9531,8 +9531,7 @@ function actorMovieUses(c){
   const a=c.a?.name||"", b=c.b?.name||"";
   const type=String(c.type||"").toLowerCase();
   const pairs=type==="shared" ? [[a,c.sharedActor],[b,c.sharedActor]]
-    : type==="bridge" ? [[a,c.leftActor],[c.bridgeTitle,c.leftActor],
-      [c.bridgeTitle,c.rightActor],[b,c.rightActor]] : [];
+    : type==="bridge" ? [[a,c.leftActor],[b,c.rightActor]] : [];
   return pairs.filter(([m,actor])=>String(m||"").trim()&&String(actor||"").trim())
     .map(([m,actor])=>({movie:String(m).trim(),actor:String(actor).trim(),
       key:normalizeTitle(m)+"|"+normalizeActorName(actor)}));
