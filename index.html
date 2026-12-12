@@ -11337,7 +11337,35 @@ cageCheckOverlay.addEventListener("click", e => {
       setStatus("Break Connect mode ON. Click the connection line or center label you want to break.");
     }
 
-    function breakConnectionFromBoard(connectionId) {
+function ccConnectionActionDialog(title, paragraphs, actions, fields=[]) {
+  return new Promise(resolve=>{
+    const dialog=document.createElement("dialog");
+    dialog.className="cc-connection-action-dialog";
+    const heading=document.createElement("h2");heading.textContent=title;heading.id="ccConnectionActionHeading";
+    dialog.setAttribute("aria-labelledby",heading.id);dialog.append(heading);
+    for(const value of paragraphs){const p=document.createElement("p");p.textContent=value;dialog.append(p);}
+    const form=document.createElement("form");dialog.append(form);
+    const inputs={};
+    for(const field of fields){
+      const label=document.createElement("label");label.textContent=field.label;
+      const input=document.createElement(field.choices?"select":"input");
+      if(field.choices)for(const choice of field.choices){const option=document.createElement("option");option.value=choice[0];option.textContent=choice[1];input.append(option);}
+      input.value=field.value||"";input.required=true;label.append(input);form.append(label);inputs[field.key]=input;
+    }
+    const buttons=document.createElement("div");buttons.className="cc-connection-action-buttons";form.append(buttons);
+    let result=null;
+    for(const [value,label] of actions){const button=document.createElement("button");button.type="button";button.textContent=label;
+      button.onclick=()=>{if(value!=="cancel"&&!form.reportValidity())return;result=value==="cancel"?null:{action:value,values:Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]))};dialog.close();};buttons.append(button);}
+    form.addEventListener("submit",e=>e.preventDefault());
+    dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
+    document.body.append(dialog);dialog.showModal();
+  });
+}
+async function ccConfirmOwnBreak(c){
+  return !!(await ccConnectionActionDialog("Left Behind",["Not every connection is destined to last.","Are you sure you want to break the connection between "+c.a.name+" and "+c.b.name+"?"],[["break","Leave It Behind"],["cancel","Reconsider"]]));
+}
+
+    async function breakConnectionFromBoard(connectionId) {
       const c = connections.find(x => x.id === connectionId);
       if (!c) {
         breakConnectionMode = false;
@@ -11347,7 +11375,8 @@ cageCheckOverlay.addEventListener("click", e => {
 
       const left = c.a?.name || "first movie";
       const right = c.b?.name || "second movie";
-      const ok = confirm(`Break the connection between "${left}" and "${right}"?`);
+      if(remoteRoomRef&&c.owner!==wholeCageSeat()){openCheatDialog("A Score to Settle?", "<p>Strategic breaks of another player’s connection are not yet enabled. If you believe this connection is invalid, use Challenge instead.</p>");return;}
+      const ok = await ccConfirmOwnBreak(c);
 
       if (!ok) {
         setStatus("Break cancelled. Click another connection, or choose Connect to leave Break Connect mode.");
@@ -11359,7 +11388,7 @@ cageCheckOverlay.addEventListener("click", e => {
       deleteConnection(
         connectionId,
         true,
-        `Connection broken: ${left} ↔ ${right}.`
+        `Connection broken: ${left} ↔ ${right}.`,false,{expectedVersion:Number.isSafeInteger(c.editVersion)?c.editVersion:0}
       );
     }
 
@@ -11646,107 +11675,35 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
   if(context&&c.owner!==context.seat){setStatus("Only the connection owner can edit it.");return;}
   const draft={...c};
 
-  const action = prompt(
-    `Type EDIT to change this connection, DELETE to remove it, or WRONG to mark it incorrect and lose 3 points:`,
-    "EDIT"
-  );
-
-  if (action === null) return;
-
-  const actionText = action.trim().toUpperCase();
-
-  if (actionText === "DELETE") {
-    deleteConnection(connectionId);
+  const choice=await ccConnectionActionDialog("Renfield",["Not every troubled relationship needs to end. Some just need a little work.",c.a.name+" ↔ "+c.b.name,"Would you like to revise this connection?"],[["edit","Edit Connection"],["delete","Break Connection"],["wrong","Mark Incorrect"],["cancel","Leave It Alone"]]);
+  if(!choice)return;
+  if(choice.action==="delete"){
+    if(await ccConfirmOwnBreak(c))await deleteConnection(connectionId,true,"Connection removed.",false,{expectedVersion});
     return;
   }
-
-  if (actionText === "WRONG") {
-    const ok = confirm(
-      "Mark this connection as wrong?\n\nThis will remove the connection and deduct 3 points."
-    );
-
-    if (!ok) return;
-
-    if(context){await deleteConnection(connectionId,true,"Wrong connection removed. Score -3.",true);return;}
-    wrongBridgePenalty += 3;
-    localStorage.setItem(WRONG_BRIDGE_PENALTY_KEY, String(wrongBridgePenalty));
-    updateScoreDisplay();
-
-    deleteConnection(
-      connectionId,
-      true,
-      "Wrong connection removed. Score -3."
-    );
-    return;
+  if(choice.action==="wrong"){
+    const ok=await ccConnectionActionDialog("Mark Incorrect",["This will remove the connection and deduct 3 points."],[["wrong","Remove Incorrect Connection"],["cancel","Reconsider"]]);
+    if(!ok)return;
+    if(context){await deleteConnection(connectionId,true,"Wrong connection removed. Score -3.",true,{expectedVersion});return;}
+    wrongBridgePenalty+=3;localStorage.setItem(WRONG_BRIDGE_PENALTY_KEY,String(wrongBridgePenalty));updateScoreDisplay();
+    await deleteConnection(connectionId,true,"Wrong connection removed. Score -3.");return;
   }
-
-  if (actionText !== "EDIT") return;
-
-  const typeChoice = prompt(
-    `Connection type:\nType BRIDGE or SHARED`,
-    draft.type === "shared" ? "SHARED" : "BRIDGE"
-  );
-
-  if (!typeChoice) return;
-
-  const normalized = typeChoice.trim().toUpperCase();
-
-  if (normalized === "BRIDGE") {
-    const bridgeTitle = prompt("Bridge movie/show:", c.bridgeTitle || "");
-    if (!bridgeTitle || !bridgeTitle.trim()) return;
-
-    const leftActor = prompt(`Actor from "${c.a.name}":`, c.leftActor || "");
-    if (!leftActor || !leftActor.trim()) return;
-
-    const rightActor = prompt(`Actor from "${c.b.name}":`, c.rightActor || "");
-    if (!rightActor || !rightActor.trim()) return;
-
-    // Bridge edits are accepted without Cage Check.
-
-    draft.type = "bridge";
-    draft.bridgeTitle = bridgeTitle.trim();
-    draft.leftActor = leftActor.trim();
-    draft.rightActor = rightActor.trim();
-    draft.sharedActor = "";
-
-  } else if (normalized === "SHARED") {
-    const sharedActor = prompt(
-      `Actor in BOTH "${c.a.name}" and "${c.b.name}":`,
-      c.sharedActor || ""
-    );
-
-    if (!sharedActor || !sharedActor.trim()) return;
-
-    const validation = validateSharedActor(
-      c.a.name,
-      c.b.name,
-      sharedActor.trim()
-    );
-
-    if (validation.status === "invalid") {
-      const overrideAccepted = await offerCageCheckOverride(validation);
-
-      if (!overrideAccepted) {
-        setStatus("Connection change cancelled.");
-        return;
-      }
-
-      setStatus("Manual override accepted. Connection updated.");
-    }
-
-    if (validation.status === "unknown") {
-      showCageCheckUnknown(validation.message);
-    }
-
-    draft.type = "shared";
-    draft.sharedActor = sharedActor.trim();
-    draft.bridgeTitle = "";
-    draft.leftActor = "";
-    draft.rightActor = "";
-
-  } else {
-    alert("Please enter BRIDGE or SHARED.");
-    return;
+  const type=await ccConnectionActionDialog("Renfield",["Choose the connection type."],[["next","Next"],["cancel","Reconsider"]],[{key:"type",label:"Connection type",value:draft.type,choices:[["bridge","Bridge movie"],["shared","Same actor"]]}]);
+  if(!type)return;
+  const bridge=type.values.type==="bridge";
+  const details=await ccConnectionActionDialog("Renfield",[c.a.name+" ↔ "+c.b.name],[["save","Save Connection"],["cancel","Reconsider"]],bridge?[
+    {key:"bridgeTitle",label:"Bridge movie or show",value:draft.bridgeTitle},
+    {key:"leftActor",label:"Actor from "+c.a.name,value:draft.leftActor},
+    {key:"rightActor",label:"Actor from "+c.b.name,value:draft.rightActor}
+  ]:[{key:"sharedActor",label:"Actor in both movies",value:draft.sharedActor}]);
+  if(!details||Object.values(details.values).some(v=>!v))return;
+  if(bridge){Object.assign(draft,{type:"bridge",...details.values,sharedActor:""});}
+  else{
+    const sharedActor=details.values.sharedActor;
+    const validation=validateSharedActor(c.a.name,c.b.name,sharedActor);
+    if(validation.status==="invalid"&&!(await offerCageCheckOverride(validation))){setStatus("Connection change cancelled.");return;}
+    if(validation.status==="unknown")showCageCheckUnknown(validation.message);
+    Object.assign(draft,{type:"shared",sharedActor,bridgeTitle:"",leftActor:"",rightActor:""});
   }
 
   if (window.ccRefereeCheckBeforeSave) {
@@ -15326,6 +15283,15 @@ function openCageStatistics(final=false) {
 }
 </style>
 
+<style>
+.cc-connection-action-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(92vw,520px);max-height:90dvh;overflow:auto;padding:24px;border:2px solid #b78d42;border-radius:14px;background:linear-gradient(155deg,#4b2e1d,#21140e);color:white;font:18px/1.45 Arial,sans-serif}
+.cc-connection-action-dialog::backdrop{background:#000b}
+.cc-connection-action-dialog h2{color:#f5d17b;font-size:25px;margin:0 0 16px}
+.cc-connection-action-dialog label{display:block;margin:12px 0}
+.cc-connection-action-dialog input,.cc-connection-action-dialog select{display:block;box-sizing:border-box;width:100%;padding:10px;margin-top:5px;background:#25170f;color:white;border:1px solid #b78d42;border-radius:5px;font:inherit}
+.cc-connection-action-buttons{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.cc-connection-action-buttons button{flex:1 1 140px;background:#302015;color:white;border:1px solid #b78d42;border-radius:5px;padding:10px;font-size:16px}
+</style>
 <style id="ccPopupTheme">
 /* Shared theme for the game's custom popup surfaces. */
 :is(
