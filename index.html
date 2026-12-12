@@ -4092,6 +4092,12 @@ body[data-card-size="compact"] #surface .node::before {
   document.addEventListener('focusin',event=>{if(event.target.matches(selector))event.target.setAttribute('autocomplete','off');},true);
 })();
 </script>
+<style>
+#ccYourTurnAlert{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:69000;box-sizing:border-box;width:min(86vw,360px);padding:22px;text-align:center;background:linear-gradient(155deg,#4b2e1d,#21140e);color:white;border:2px solid #d7ad55;border-radius:14px;box-shadow:0 12px 60px #000c}
+#ccYourTurnAlert h2{margin:0 0 10px;color:#f8d36b;font-size:28px}
+#ccYourTurnAlert p{font-size:18px;margin:0 0 16px}
+#ccYourTurnAlert button{border:1px solid #d7ad55;background:#302015;color:white;padding:10px 24px}
+</style>
 </head>
 <body>
 
@@ -13713,6 +13719,27 @@ function showCageBeeAnnouncement(notice){
   if(msg) msg.textContent=`${notice.skipped || 'A player'} was skipped by ${notice.by || 'another player'}. It's now ${notice.next || 'the next player'}'s turn.`;
   document.getElementById('cageBeeAnnouncement')?.classList.add('open');
 }
+let ccTurnAlertScope="";
+let ccTurnAlertOriginalTitle=null;
+function ccDismissTurnAlert(){
+  document.getElementById("ccYourTurnAlert")?.remove();
+  if(ccTurnAlertOriginalTitle!==null){document.title=ccTurnAlertOriginalTitle;ccTurnAlertOriginalTitle=null;}
+}
+function ccShouldAlertTurn(previous,next,seat,sameGame){return sameGame&&Number.isInteger(previous)&&Number.isInteger(seat)&&previous!==seat&&next===seat;}
+function ccObserveTurnAlert(room,game,previous,next){
+  const scope=JSON.stringify([room,game,remotePlayerIndex]);
+  const same=scope===ccTurnAlertScope;
+  ccTurnAlertScope=scope;
+  if(!same||next!==remotePlayerIndex)ccDismissTurnAlert();
+  if(!remoteRoomRef||!ccShouldAlertTurn(previous,next,remotePlayerIndex,same))return;
+  ccDismissTurnAlert();
+  const box=document.createElement("section");box.id="ccYourTurnAlert";box.setAttribute("role","alert");
+  const h=document.createElement("h2");h.textContent="Your turn!";
+  const p=document.createElement("p");p.textContent=(players[remotePlayerIndex]?.name||"Player")+", you're Next.";
+  const button=document.createElement("button");button.type="button";button.textContent="Let's Play";button.onclick=ccDismissTurnAlert;
+  box.append(h,p,button);document.body.append(box);
+  ccTurnAlertOriginalTitle=document.title;document.title="Your turn! — Cage Connection";
+}
 function applyRemoteState(state){
   const previousTurn=currentPlayerIndex;
   const roomKey=remoteRoomCode || '';
@@ -13805,6 +13832,7 @@ function applyRemoteState(state){
     updateDockFromStatus(`${players[currentPlayerIndex].name}'s turn.`);
     refreshOnlinePanel();
     if (cageLastObservedRemoteTurn !== undefined && cageLastObservedRemoteTurn !== currentPlayerIndex && typeof window.rotateCageQuotePhoto === 'function') window.rotateCageQuotePhoto();
+    ccObserveTurnAlert(roomKey,incomingCheatGameId,cageLastObservedRemoteTurn,currentPlayerIndex);
     cageLastObservedRemoteTurn=currentPlayerIndex;
     // Ignore a skip that predates joining/reloading; show new skips once per client.
     const notice=state.skipNotice || null;
@@ -13834,6 +13862,7 @@ function detachRemoteListeners(){
   detachChallengeResultListeners();
   renderRemoteBonusLive(null);if(remoteRoomRef&&remoteStateHandler)remoteRoomRef.child("state").off("value",remoteStateHandler);if(remoteRoomRef&&remoteMembersHandler)remoteRoomRef.child("members").off("value",remoteMembersHandler);if(remoteRoomRef&&remoteChallengeHandler)remoteRoomRef.child("challenge").off("value",remoteChallengeHandler);if(remoteChatQuery&&remoteChatHandler)remoteChatQuery.off("child_added",remoteChatHandler);remoteStateHandler=null;remoteMembersHandler=null;remoteChallengeHandler=null;remoteChatQuery=null;remoteChatHandler=null;setDockChatEnabled(false)}
 function attachRemoteListeners(){if(!remoteRoomRef)return;detachRemoteListeners();
+ccDismissTurnAlert();ccTurnAlertScope="";
   attachChallengeResultListeners();
 remoteStateHandler=snap=>{const state=snap.val();if(state)applyRemoteState(state)};remoteMembersHandler=snap=>{const members=snap.val();if(members)applyRemoteMembers(members)};remoteChallengeHandler=snap=>{const challenge=snap.val();if(challenge)showChallengeEventModal(challenge);else hideChallengeEventModal()};remoteRoomRef.child("state").on("value",remoteStateHandler,err=>{console.error("Remote state listener failed",err);setOnlineMessage("Remote game connection was interrupted.")});remoteRoomRef.child("members").on("value",remoteMembersHandler,err=>{console.error("Remote member listener failed",err);setOnlineMessage("Player-name sync was interrupted.")});remoteRoomRef.child("challenge").on("value",remoteChallengeHandler,err=>{console.error("Challenge listener failed",err);setStatus("Challenge sync was interrupted.")});const box=document.getElementById("dockChatMessages");if(box)box.innerHTML="";remoteChatQuery=remoteRoomRef.child("chat").limitToLast(80);remoteChatHandler=snap=>{const msg=snap.val();if(msg)appendDockChat(msg)};remoteChatQuery.on("child_added",remoteChatHandler,err=>{console.error("Chat listener failed",err);setStatus("Game Notes chat was interrupted.")});setDockChatEnabled(true)}
 function clearLocalBoardAfterRoomCreated(){
