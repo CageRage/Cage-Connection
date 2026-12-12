@@ -4077,6 +4077,21 @@ body[data-card-size="compact"] #surface .node::before {
   #surface .node.cc-search-match.cc-search-pulse { animation: none; }
 }
 </style>
+<script>
+(function(){
+  const selector='input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=button]):not([type=submit]),textarea,form';
+  function disableAutofill(root){
+    if(root.nodeType!==1&&root.nodeType!==9)return;
+    if(root.matches&&root.matches(selector))root.setAttribute('autocomplete','off');
+    root.querySelectorAll(selector).forEach(el=>el.setAttribute('autocomplete','off'));
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    disableAutofill(document);
+    new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(disableAutofill))).observe(document.body,{childList:true,subtree:true});
+  },{once:true});
+  document.addEventListener('focusin',event=>{if(event.target.matches(selector))event.target.setAttribute('autocomplete','off');},true);
+})();
+</script>
 </head>
 <body>
 
@@ -4137,7 +4152,7 @@ body[data-card-size="compact"] #surface .node::before {
 </details>
 <div class="tools-submenu-divider"></div>
 <div class="tools-find-row">
-<input class="toolbar-search tools-search" id="movieSearchBox" onkeydown="if(event.key==='Enter'){findMovie();this.closest('details').removeAttribute('open');}" placeholder="Find movie..." type="text"/>
+<input autocomplete="off" class="toolbar-search tools-search" id="movieSearchBox" onkeydown="if(event.key==='Enter'){findMovie();this.closest('details').removeAttribute('open');}" placeholder="Find movie..." type="text"/>
 <button onclick="findMovie(); this.closest('details').removeAttribute('open');" type="button"><svg aria-hidden="true" class="toolbar-icon" viewbox="0 0 24 24"><circle cx="11" cy="11" r="6"></circle><path d="m16 16 4 4"></path></svg><span>Find</span></button>
 </div>
 <button onclick="this.closest('details').removeAttribute('open'); clearSelection()" type="button"><svg aria-hidden="true" class="toolbar-icon" viewbox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg><span>Clear Selection</span></button>
@@ -4176,8 +4191,8 @@ body[data-card-size="compact"] #surface .node::before {
     <section class="game-dock-panel">
       <div class="game-dock-label cc-notes-heading"><span class="dock-symbol">✦</span><span>Cage Chat</span><button id="dockChatSend" type="submit" form="dockChatForm" disabled>Send</button></div>
       <div id="dockChatMessages"><div class="dock-chat-line">Join an online room to chat.</div></div>
-      <form id="dockChatForm" onsubmit="sendDockChat(event)">
-        <input id="dockChatInput" type="text" maxlength="180" placeholder="Message the other player..." disabled />
+      <form autocomplete="off" id="dockChatForm" onsubmit="sendDockChat(event)">
+        <input autocomplete="off" id="dockChatInput" type="text" maxlength="180" placeholder="Message the other player..." disabled />
         
       </form>
     </section>
@@ -4284,17 +4299,17 @@ body[data-card-size="compact"] #surface .node::before {
           <h3>Create a game</h3>
           <p>Start a shared room using the board currently on your screen.</p>
           <label for="onlineCreateName">Your name</label>
-          <input id="onlineCreateName" type="text" maxlength="24" value="Player 1" />
+          <input autocomplete="off" id="onlineCreateName" type="text" maxlength="24" value="Player 1" />
           <label for="onlineCreateMaxPlayers">Maximum players</label>
           <select id="onlineCreateMaxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
           <p>Create Game for multiplayer, or Play Solo now. Another player can join your solo room later.</p>
           <label for="onlineCreatePhone">Mobile number (optional)</label>
-          <input id="onlineCreatePhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="For turn notifications" />
+          <input id="onlineCreatePhone" type="tel" inputmode="tel" autocomplete="off" placeholder="For turn notifications" />
 <label style="display:block;font-size:12px;line-height:1.5;margin:8px 0"><input id="onlineCreateSmsConsent" type="checkbox" /> I agree to receive automated Cage Connection text notifications when it is my turn, when my connection is challenged, or when a turn is skipped in this game. Message and data rates may apply. Frequency varies. Reply STOP to opt out or HELP for help.</label>
 <div id="onlineCreateSmsVerifyPanel" hidden>
   <label for="onlineCreateSmsCode">Text verification code</label>
   <input id="onlineCreateSmsCode" type="text" inputmode="numeric"
-    autocomplete="one-time-code" maxlength="10"
+    autocomplete="off" maxlength="10"
     placeholder="Enter SMS code" />
   <button type="button"
     onclick="confirmGameSms('onlineCreate')">Verify and Enable Texts</button>
@@ -4307,22 +4322,22 @@ body[data-card-size="compact"] #surface .node::before {
         <section class="online-card">
           <h3>Join a game</h3>
           <label for="onlineJoinCode">Room code</label>
-          <input id="onlineJoinCode" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" />
+          <input autocomplete="off" id="onlineJoinCode" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" />
           <label for="onlineJoinRole">Join as</label>
           <select id="onlineJoinRole">
             <option value="1">Player 2</option>
             <option value="2">Player 3</option><option value="3">Player 4</option>
           </select>
           <label for="onlineJoinName">Your name</label>
-          <input id="onlineJoinName" type="text" maxlength="24" value="Player 2" />
+          <input autocomplete="off" id="onlineJoinName" type="text" maxlength="24" value="Player 2" />
           <label for="onlineJoinPhone">Mobile number (optional)</label>
-          <input id="onlineJoinPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="For turn notifications" />
+          <input id="onlineJoinPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="For turn notifications" />
 <label style="display:block;font-size:12px;line-height:1.5;margin:8px 0"><input id="onlineJoinSmsConsent" type="checkbox" /> I agree to receive automated Cage Connection text notifications when it is my turn, when my connection is challenged, or when a turn is skipped in this game. Message and data rates may apply. Frequency varies. Reply STOP to opt out or HELP for help.</label>
 <p style="font-size:11px;color:#e8c874">SMS verification enabled for authorized testing only.</p>
           <div id="onlineJoinSmsVerifyPanel" hidden>
   <label for="onlineJoinSmsCode">Text verification code</label>
   <input id="onlineJoinSmsCode" type="text" inputmode="numeric"
-    autocomplete="one-time-code" maxlength="10"
+    autocomplete="off" maxlength="10"
     placeholder="Enter SMS code" />
   <button type="button"
     onclick="confirmGameSms('onlineJoin')">Verify and Enable Texts</button>
@@ -4333,7 +4348,7 @@ body[data-card-size="compact"] #surface .node::before {
           <h3>Resume a saved game</h3>
           <p>Use the same room code later to reopen the saved board, scores, and turn.</p>
           <label for="onlineResumeCode">Room code</label>
-          <input id="onlineResumeCode" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" />
+          <input autocomplete="off" id="onlineResumeCode" type="text" maxlength="6" placeholder="ABC123" autocapitalize="characters" />
           <label for="onlineResumeRole">Resume as</label>
           <select id="onlineResumeRole">
             <option value="0">Player 1 / Host</option>
@@ -4341,7 +4356,7 @@ body[data-card-size="compact"] #surface .node::before {
             <option value="2">Player 3</option><option value="3">Player 4</option>
           </select>
           <label for="onlineResumeName">Name (optional)</label>
-          <input id="onlineResumeName" type="text" maxlength="24" placeholder="Keep saved name" />
+          <input autocomplete="off" id="onlineResumeName" type="text" maxlength="24" placeholder="Keep saved name" />
           <button type="button" class="online-primary" onclick="resumeRemoteGame()">Resume Game</button>
           <button id="resumeLastGameButton" type="button" onclick="resumeLastRemoteGame()">Resume Last Game</button>
         </section>
@@ -4353,7 +4368,7 @@ body[data-card-size="compact"] #surface .node::before {
         <p>Verify your phone without creating another game.</p>
         <label for="onlineExistingPhone">Mobile number</label>
         <input id="onlineExistingPhone" type="tel"
-          inputmode="tel" autocomplete="tel"
+          inputmode="tel" autocomplete="off"
           placeholder="US mobile number" />
         <label style="display:block;font-size:12px;line-height:1.5;margin:8px 0">
           <input id="onlineExistingSmsConsent" type="checkbox" />
@@ -4370,7 +4385,7 @@ body[data-card-size="compact"] #surface .node::before {
         <div id="onlineExistingSmsVerifyPanel" hidden>
           <label for="onlineExistingSmsCode">Verification code</label>
           <input id="onlineExistingSmsCode" type="text"
-            inputmode="numeric" autocomplete="one-time-code"
+            inputmode="numeric" autocomplete="off"
             maxlength="10" placeholder="Enter SMS code" />
           <button type="button"
             onclick="confirmGameSms('onlineExisting')">
@@ -4397,7 +4412,7 @@ body[data-card-size="compact"] #surface .node::before {
         <div id="onlineRoleText">Not connected</div>
         <div style="flex:1 1 100%;min-width:0">
           <span class="online-kicker">INVITE LINK</span>
-          <input id="onlineInviteLink" type="text" readonly style="width:100%;box-sizing:border-box;padding:9px;background:#0c0e12;color:#fff;border:1px solid #4a4f59;font-size:14px" />
+          <input autocomplete="off" id="onlineInviteLink" type="text" readonly style="width:100%;box-sizing:border-box;padding:9px;background:#0c0e12;color:#fff;border:1px solid #4a4f59;font-size:14px" />
         </div>
         <div style="flex:1 1 100%;min-width:0"><label for="onlineInvitePhone">Invite by text (optional US mobile number)</label><input id="onlineInvitePhone" type="tel" inputmode="tel" autocomplete="off" placeholder="Recipient mobile number" /><button type="button" onclick="textGameInvitation()">Open Text Invitation</button><p style="font-size:12px">Opens your messaging app with the invitation ready to send. The recipient must separately opt in to game alerts.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4434,7 +4449,7 @@ body[data-card-size="compact"] #surface .node::before {
         <button onclick="closeMoviePicker()">Close</button>
       </div>
 
-      <input id="movieSearch" type="text" placeholder="Search titles..." oninput="renderMovieList()" />
+      <input autocomplete="off" id="movieSearch" type="text" placeholder="Search titles..." oninput="renderMovieList()" />
 
       <div class="picker-actions">
         <button onclick="selectAllVisibleMovies()">Select All</button>
@@ -4514,16 +4529,16 @@ body[data-card-size="compact"] #surface .node::before {
     </select>
     <div id="bridgeFields" style="display:none">
       <div class="conn-row">
-        <div><label for="bridgeTitleInput">Bridge movie/show</label><input id="bridgeTitleInput" type="text"></div>
+        <div><label for="bridgeTitleInput">Bridge movie/show</label><input autocomplete="off" id="bridgeTitleInput" type="text"></div>
       </div>
       <div class="conn-row">
-        <div><label id="leftActorLabel" for="leftActorInput">Actor from first movie</label><input id="leftActorInput" type="text"></div>
-        <div><label id="rightActorLabel" for="rightActorInput">Actor from second movie</label><input id="rightActorInput" type="text"></div>
+        <div><label id="leftActorLabel" for="leftActorInput">Actor from first movie</label><input autocomplete="off" id="leftActorInput" type="text"></div>
+        <div><label id="rightActorLabel" for="rightActorInput">Actor from second movie</label><input autocomplete="off" id="rightActorInput" type="text"></div>
       </div>
     </div>
     <div id="sharedFields" style="display:none">
       <div class="conn-row">
-        <div><label for="sharedActorInput">Actor in both movies</label><input id="sharedActorInput" type="text"></div>
+        <div><label for="sharedActorInput">Actor in both movies</label><input autocomplete="off" id="sharedActorInput" type="text"></div>
       </div>
     </div>
     <div id="connectionDialogError" class="conn-error" aria-live="polite"></div>
@@ -8053,7 +8068,7 @@ async function openWikipediaReviewer() {
     openCheatDialog('Review Wikipedia pass',
       '<p>Open the claimant’s room and paste their case ID. Approval requires a server-recorded entitlement or purchase receipt for the same player, seat, and game.</p>'+
       '<label>Case ID <input id="wikiCaseInput" autocomplete="off" style="width:100%;box-sizing:border-box"></label>'+
-      '<label>Original game ID <input id="wikiGameInput" style="width:100%;box-sizing:border-box"></label>'+
+      '<label>Original game ID <input autocomplete="off" id="wikiGameInput" style="width:100%;box-sizing:border-box"></label>'+
       '<p id="wikiReviewerError" role="alert"></p><div id="wikiReviewerDetails"></div>',
       '<button type="button" id="wikiInspectCase">Load case</button>');
     const panel=document.getElementById('wikiReviewerDetails');
@@ -8079,7 +8094,7 @@ async function openWikipediaReviewer() {
           const note=document.createElement('p');note.textContent=response.expired?'This game has ended. Recovery is unavailable.':entry.uid===context.uid?'You cannot review your own claim. Ask the other reviewer.':'This case has already been decided. No further decision is available here.';panel.appendChild(note);return;
         }
         panel.insertAdjacentHTML('beforeend',
-          '<label>Evidence reference <textarea id="wikiEvidenceReference" rows="3" style="width:100%;box-sizing:border-box" placeholder="Identify the server record, its location, and the player/seat/game it supports. Do not paste passwords or tokens."></textarea></label>'+
+          '<label>Evidence reference <textarea autocomplete="off" id="wikiEvidenceReference" rows="3" style="width:100%;box-sizing:border-box" placeholder="Identify the server record, its location, and the player/seat/game it supports. Do not paste passwords or tokens."></textarea></label>'+
           '<p>Only a SHA-256 hash of this reference is recorded. Keep the reference and original evidence separately so the audit can be checked later.</p>'+
           '<label><input type="checkbox" id="wikiEvidenceChecked"> I checked a server-recorded entitlement or purchase receipt for this player, seat, and game.</label>'+
           '<p><label>Denial reason <select id="wikiDenialReason"><option value="insufficient_evidence">Insufficient evidence</option><option value="wrong_game">Wrong game</option><option value="identity_unverified">Identity unverified</option></select></label></p>'+
@@ -15195,7 +15210,7 @@ document.addEventListener("keydown", function(e){ if(e.key === "Escape") dismiss
   <h2 id="ccStatsTitle"></h2>
   <p id="ccStatsSubtitle"></p>
   <div id="ccStatsBody"></div>
-  <form method="dialog"><button type="submit" autofocus>Return to Game</button></form>
+  <form autocomplete="off" method="dialog"><button type="submit" autofocus>Return to Game</button></form>
 </dialog>
 <style>
 #ccStatsDialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(92vw,560px); max-height:90dvh; overflow:auto; padding:20px; border:1px solid #d7ac57; border-radius:14px; background:#302015; color:white; text-align:center; }
@@ -15256,7 +15271,7 @@ function openCageStatistics(final=false) {
   <p id="fullCageWinMessage">Every movie. Every actor. Every last glorious connection. You're not just a winner. You're a <strong>NATIONAL TREASURE!</strong></p>
   <p id="fullCageWinNote">Nicolas Cage would be proud. Nicolas Cage would also like to know how you did that.</p>
   <button type="button" onclick="document.getElementById('fullCageWinCelebration').close();openCageStatistics(true)">The Best of Times</button>
-  <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  <form autocomplete="off" method="dialog"><button type="submit" autofocus>Close</button></form>
 </dialog>
 
 <dialog id="openMovieChainCelebration" aria-labelledby="openMovieChainTitle" aria-describedby="openMovieChainNote">
@@ -15269,7 +15284,7 @@ function openCageStatistics(final=false) {
     <p>You have connected every movie on your board into one continuous chain.</p>
     <p class="open-chain-final">One final connection will bring you full circle.</p>
   </div>
-  <form method="dialog"><button type="submit" autofocus>Close</button></form>
+  <form autocomplete="off" method="dialog"><button type="submit" autofocus>Close</button></form>
 </dialog>
 <style>
 :is(#openMovieChainCelebration, #fullCageWinCelebration) {
