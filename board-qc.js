@@ -96,8 +96,6 @@
         if(!norm(c.bridgeTitle)||!norm(c.leftActor)||!norm(c.rightActor))
           addIssue('Incomplete bridge',a.name+' ↔ '+b.name+' is missing a bridge title or actor.',[a.name,b.name]);
         recordActor(a.name,c.leftActor,linkKey);
-        recordActor(c.bridgeTitle,c.leftActor,linkKey);
-        recordActor(c.bridgeTitle,c.rightActor,linkKey);
         recordActor(b.name,c.rightActor,linkKey);
       }
     });
@@ -1208,7 +1206,7 @@
     '<h3>Review warnings ('+r.warnings.length+')</h3>'+(r.warnings.length?r.warnings.map(x=>issueHtml(x,'warn')).join(''):'<p class="ccqc-ok">No additional rule warnings. </p>')+
     (confirmed.length?'<details><summary>Source-confirmed links ('+confirmed.length+')</summary>'+
       confirmed.map(link=>connectionReviewHtml(link,false)).join('')+'</details>':'')+
-    '<p class="ccqc-muted">Actor reuse is checked against stored text, including bridge productions. Similar spellings are flagged only when plausible. Cast verification uses the existing game cast records. The optional extended lookup queries public Wikipedia cast sections for missing or questionable credits; it cannot certify every film credit. No connection is changed. Multiple chains or a loop can be legitimate; they are reported for awareness.</p>'+
+    '<p class="ccqc-muted">Actor reuse is checked against the Cage movie endpoints only. Repeated non-Cage bridges are etiquette warnings. Similar spellings are flagged only when plausible. Cast verification uses the existing game cast records. The optional extended lookup queries public Wikipedia cast sections for missing or questionable credits; it cannot certify every film credit. No connection is changed. Multiple chains or a loop can be legitimate; they are reported for awareness.</p>'+
     '<div style="text-align:right;margin-top:12px"><button type="button" data-qc-close>Close QC Review</button></div></section>';
     document.body.appendChild(overlay);
     overlay.querySelector('[data-qc-close]').focus({preventScroll:true});
