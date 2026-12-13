@@ -4032,7 +4032,12 @@ body[data-card-size="compact"] #surface .node::before {
   #cageMilestoneNotice{max-width:100% !important;}
 }
 /* Wikipedia pass: persistent, player-specific filmography shortcut. */
-#cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; border:1px solid #c79a40; border-radius:6px; padding:6px 9px; color:#ffd54a; font-weight:700; text-decoration:none; }
+#scoreDisplay .cc-scarlet-w {display:inline; color:#ed6464 !important;font-weight:900 !important;font-family:Georgia,serif !important;font-size:1em;cursor:help;text-shadow:0 1px 1px #300;white-space:nowrap;}
+#toolbar .utility-text-row > #cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto !important; padding:0 2px 0 5px !important; margin-left:4px !important; border:0 !important; color:#ffd54a !important; font:400 10px/1.2 Arial,sans-serif !important; white-space:nowrap; text-decoration:underline !important; }
+#toolbar .utility-text-row > #cageFilmographyLink::before {display:none !important;}
+#toolbar .toolbar-actions-row .utility-text-row > .cc-turn-inline {flex:1 0 auto !important;overflow:visible !important;}
+#toolbar .toolbar-actions-row .utility-text-row .cc-turn-inline #turnDisplay {overflow:visible !important;text-overflow:clip !important;}
+#toolbar .toolbar-actions-row .utility-text-row:has(> #cageFilmographyLink:not([hidden])) {flex-wrap:wrap !important;white-space:normal !important;row-gap:2px !important;}
 #cageFilmographyLink:hover, #cageFilmographyLink:focus-visible { background:#2f2613; text-decoration:underline; }
 #toolbar #cageFilmographyLink[hidden] { display:none !important; }
 </style>
@@ -4177,7 +4182,7 @@ body[data-card-size="compact"] #surface .node::before {
     <button class="utility-text-action" id="arrangeExistingBoardBtn" type="button" onclick="arrangeExistingBoardTest()" title="Repair existing movie positions without changing scores or connections"><span>Arrange Board</span></button>
     <span class="utility-text-field"><span class="utility-field-label">Code:</span><span class="online-status-badge" id="onlineStatusBadge">Offline</span></span>
     <span class="utility-text-field cc-turn-inline" role="status" aria-live="polite" aria-label="Current player turn"><span class="turn-tile-caption">Turn:</span><span id="turnDisplay">Player 1</span></span>
-    <a id="cageFilmographyLink" href="https://en.wikipedia.org/wiki/Nicolas_Cage_filmography#Film" target="_blank" rel="noopener noreferrer" hidden>Cage Filmography ↗</a>
+    <a id="cageFilmographyLink" href="https://en.wikipedia.org/wiki/Nicolas_Cage_filmography#Film" target="_blank" rel="noopener noreferrer" title="Open Nicolas Cage filmography on Wikipedia" hidden>Filmography</a>
   </div>
 </section>
 </div>
@@ -5062,8 +5067,11 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCW9X7o1xr-hmB1Xf1vp6J77BP8FZDaanM",authDoma
       document.body.dataset.cardSize = size;
       localStorage.setItem(CARD_SIZE_KEY, size);
       updateCardSizeMenuState();
-      if (arrange && nodes.length) autoArrangeAllComponents();
+      // Card size is a personal display preference, never a multiplayer board write.
+      // Keep shared movie coordinates untouched when changing the local view.
+      if (arrange && nodes.length && !remoteRoomRef) autoArrangeAllComponents();
       else if (typeof draw === "function") draw();
+      if(arrange && remoteRoomRef){renderBoardListMode();setStatus("Personal view: "+size+".");if(window.ccPhoneFitBoard)requestAnimationFrame(()=>window.ccPhoneFitBoard());}
     }
 
     function loadCardSize() {
@@ -5219,10 +5227,18 @@ function updateScoreDisplay() {
     const entries = players.map(p => [p.name, Number(p.score || 0)]);
     // V76 TEST: Board total is still calculated for game logic, but not displayed.
     scoreDisplay.replaceChildren();
-    entries.forEach(([name, score]) => {
+    entries.forEach(([name, score], seat) => {
       const item = document.createElement("span");
       item.className = "cc-score-entry";
-      item.textContent = `${name}: ${score}`;
+      item.append(document.createTextNode(name));
+      if(wholeCageUnlocked?.[seat]===true){
+        const scarlet=document.createElement("span");
+        scarlet.className="cc-scarlet-w";scarlet.textContent="W";
+        scarlet.title="The Scarlet W — This player has unlocked Wikipedia access.";
+        scarlet.setAttribute("aria-label",scarlet.title);
+        item.append(document.createTextNode(" "),scarlet);
+      }
+      item.append(document.createTextNode(`: ${score}`));
       scoreDisplay.appendChild(item);
     });
   }
@@ -9276,8 +9292,9 @@ function renderNode(nodeObj) {
     }
 
     function centerOnNode(nodeObj) {
-      board.scrollLeft = Math.max(0, nodeObj.x - board.clientWidth / 2 + 100);
-      board.scrollTop = Math.max(0, nodeObj.y - board.clientHeight / 2 + 30);
+      const p=ccDisplayPosition(nodeObj);
+      board.scrollLeft = Math.max(0, p.x - board.clientWidth / 2 + 100);
+      board.scrollTop = Math.max(0, p.y - board.clientHeight / 2 + 30);
     }
 
     function openBoardMovieList() {
@@ -10510,8 +10527,9 @@ async function closeBonusRound() {
   if (bonusSubmissionInFlight || bonusForfeitPending || remoteBonusCommitPending) return;
   if (activeBonus && !bonusSubmitBtn.classList.contains('answered-hidden')) {
     const item = activeBonus;
-    if (!window.confirm(`Forfeit this ${Number(item.points)||0}-point Bonus question?\n\nYou will lose ${Number(item.points)||0} points and your turn will end.`)) return;
     bonusForfeitPending = true;
+    const confirmed = await showBonusForfeitReaction(Number(item.points)||0);
+    if (!confirmed || activeBonus !== item || (remoteRoomRef && remotePlayerIndex !== currentPlayerIndex)) { bonusForfeitPending = false; return; }
     bonusCancelBtn.disabled = true;
     bonusResult.textContent = 'Forfeiting Bonus Round…';
     const points = Number(item.points) || 0;
@@ -10561,13 +10579,15 @@ async function closeBonusRound() {
   bonusCategoryChoices.querySelectorAll('button').forEach(btn => btn.disabled = true);
   activeBonus = null;
   bonusHintUsed = false;
-  if (justForfeited) showBonusForfeitReaction();
+
 }
 
-function showBonusForfeitReaction() {
+function showBonusForfeitReaction(points) {
+  return new Promise(resolve => {
+  let confirmed = false;
   const dialog = document.createElement("dialog");
   dialog.className = "cc-popup-themed";
-  dialog.setAttribute("aria-label", "Bonus question forfeited");
+  dialog.setAttribute("aria-label", "Confirm skipping bonus question");
   dialog.style.cssText = "width:min(90vw,640px);max-width:90vw;box-sizing:border-box;padding:16px;background:#2c1d13;color:white;border:2px solid #b99745;border-radius:12px;text-align:center;";
   const image = document.createElement("img");
   image.src = "reactions/bonus-forfeit.webp";
@@ -10575,12 +10595,16 @@ function showBonusForfeitReaction() {
   image.style.cssText = "display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:0 auto 14px;border-radius:6px;";
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = "Continue";
-  button.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => dialog.remove(), {once:true});
-  dialog.append(image, button);
+  button.textContent = "Skip Bonus";
+  button.addEventListener("click", () => {confirmed=true;dialog.close();});
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Reconsider";cancel.onclick=()=>dialog.close();
+  const message=document.createElement("p");message.textContent=`Are you sure you want to skip this bonus? You will lose ${points} points and your turn will end.`;
+  dialog.addEventListener("close", () => {dialog.remove();resolve(confirmed);}, {once:true});
+  dialog.append(image, message, cancel, button);
   document.body.appendChild(dialog);
   dialog.showModal();
+  cancel.focus();
+  });
 }
 
 function resetBonusPlayUi() {
@@ -12486,12 +12510,27 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       return repeated;
     }
 
+    let ccPersonalLayoutKey=null;
+    let ccPersonalPositions=new Map();
+    function ccPersonalBoardLayout(){
+      if(!remoteRoomRef){ccPersonalLayoutKey=null;ccPersonalPositions.clear();return;}
+      if(document.body.dataset.boardView==="list"||!board.clientWidth)return;
+      const key=JSON.stringify([remoteRoomCode,wholeCageGameId,document.body.dataset.cardSize,board.clientWidth,nodes.map(n=>[n.id,n.x,n.y]),connections.map(c=>[c.id,c.a.id,c.b.id])]);
+      if(key!==ccPersonalLayoutKey){
+        const original=nodes.map(n=>[n,n.x,n.y]);
+        try{ccLayoutBoardPositions();ccPersonalPositions=new Map(nodes.map(n=>[n.id,{x:n.x,y:n.y}]));ccPersonalLayoutKey=key;}
+        finally{for(const [n,x,y] of original){n.x=x;n.y=y;}}
+      }
+      for(const n of nodes){const p=ccPersonalPositions.get(n.id)||n;n.el.style.left=p.x+"px";n.el.style.top=p.y+"px";}
+    }
+    function ccDisplayPosition(n){return remoteRoomRef&&ccPersonalPositions.get(n.id)||n;}
     function draw() {
+      ccPersonalBoardLayout();
       syncChallengeButton();
       ccConnectionDetailsClose();
       svg.innerHTML = "";
       surface.querySelectorAll(".cc-movie-alias").forEach(tile=>tile.remove());
-      const measured = new Map(nodes.map(n=>[n.id,{x:n.x,y:n.y,w:n.el.offsetWidth,h:n.el.offsetHeight}]));
+      const measured = new Map(nodes.map(n=>{const p=ccDisplayPosition(n);return [n.id,{x:p.x,y:p.y,w:n.el.offsetWidth,h:n.el.offsetHeight}];}));
       const boardWidth = board.clientWidth/(window.ccPhoneBoardZoom||1);
       const aliases = ccPlanMovieAliases(measured, connections,
         surface.clientWidth, surface.clientHeight, Math.max(650, Math.min(1000, boardWidth)));
@@ -12692,8 +12731,10 @@ function makeDraggable(obj) {
     if (!moved) return;
 
     const rect = surface.getBoundingClientRect();
-    obj.x = Math.max(20, (e.clientX - rect.left) / (window.ccPhoneBoardZoom || 1) - offsetX);
-    obj.y = Math.max(20, (e.clientY - rect.top) / (window.ccPhoneBoardZoom || 1) - offsetY);
+    const x = Math.max(20, (e.clientX - rect.left) / (window.ccPhoneBoardZoom || 1) - offsetX);
+    const y = Math.max(20, (e.clientY - rect.top) / (window.ccPhoneBoardZoom || 1) - offsetY);
+    if(remoteRoomRef){ccPersonalPositions.set(obj.id,{x,y});draw();e.preventDefault();return;}
+    obj.x=x;obj.y=y;
 
     el.style.left = obj.x + "px";
     el.style.top = obj.y + "px";
@@ -12707,6 +12748,7 @@ function makeDraggable(obj) {
     try { el.releasePointerCapture(e.pointerId); } catch {}
 
     if (moved) {
+      if(remoteRoomRef){draw();return;}
       const openSpot = findOpenGridSpot(obj.x, obj.y, obj.id);
       obj.x = openSpot.x;
       obj.y = openSpot.y;
@@ -13174,7 +13216,7 @@ function makeDraggable(obj) {
       return {rows: maxRow+1, rowHeight:yGap};
     }
 
-    function autoArrangeAllComponents(skipRemoteMaintenance = false) {
+    function ccLayoutBoardPositions() {
       const startX = 80, startY = 90;
       const visited = new Set(), connected = [], singles = [];
       nodes.forEach(n => {
@@ -13201,6 +13243,10 @@ function makeDraggable(obj) {
         n.y = currentY+Math.floor(i/singleCols)*yStep;
         n.el.style.left=n.x+'px'; n.el.style.top=n.y+'px';
       });
+    }
+
+    function autoArrangeAllComponents(skipRemoteMaintenance = false) {
+      ccLayoutBoardPositions();
       focusedNodeId=null;
       clearNodeStates(); redrawNodes(); draw(); applyFocusStyles(); saveBoard();
       if (!skipRemoteMaintenance) syncBoardMaintenanceNow('Edited-connection board');
@@ -13854,7 +13900,7 @@ function applyRemoteMembers(members){
 function showCageBeeAnnouncement(notice){
   if(!notice || !notice.id)return;
   const msg=document.getElementById('cageBeeAnnouncementText');
-  if(msg) msg.textContent=`${notice.skipped || 'A player'} was skipped by ${notice.by || 'another player'}. It's now ${notice.next || 'the next player'}'s turn.`;
+  if(msg) msg.textContent=notice.skippedPlayerIndex===notice.byPlayerIndex?`${notice.skipped || 'A player'} voluntarily skipped their turn. It's now ${notice.next || 'the next player'}'s turn.`:`${notice.skipped || 'A player'} was skipped by ${notice.by || 'another player'}. It's now ${notice.next || 'the next player'}'s turn.`;
   document.getElementById('cageBeeAnnouncement')?.classList.add('open');
 }
 let ccTurnAlertScope="";
@@ -13876,7 +13922,8 @@ function ccObserveTurnAlert(room,game,previous,next){
   const p=document.createElement("p");p.textContent=(players[remotePlayerIndex]?.name||"Player")+", you're Next.";
   const button=document.createElement("button");button.type="button";button.textContent="Let's Play";button.onclick=ccDismissTurnAlert;
   const gif=document.createElement("img");gif.src="tmp.gif";gif.alt="Nicolas Cage reaction from Vampire's Kiss";gif.style.cssText="display:block;width:100%;max-height:32dvh;object-fit:contain;border-radius:8px;margin:0 auto 14px";gif.onerror=()=>gif.remove();
-  box.append(gif,h,p,button);document.body.append(box);
+  const skip=document.createElement("button");skip.type="button";skip.textContent="Skip My Turn";skip.onclick=()=>{if(remotePlayerIndex!==currentPlayerIndex)return;showCageSkipConfirmation(true);};
+  box.append(gif,h,p,button,skip);document.body.append(box);
   ccTurnAlertOriginalTitle=document.title;document.title="Your turn! — Cage Connection";
 }
 function applyRemoteState(state){
@@ -13995,8 +14042,8 @@ async function ensureRemoteMembers(roomValue){
 }
 function setDockChatEnabled(enabled){const i=document.getElementById("dockChatInput"),b=document.getElementById("dockChatSend");if(i)i.disabled=!enabled;if(b)b.disabled=!enabled;}
 function clearDockChat(){const box=document.getElementById("dockChatMessages");if(box)box.innerHTML='<div class="dock-chat-line">Join an online room to chat.</div>';}
-function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>12)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
-function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){input.value="";input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
+function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>80)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
+function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){if(input.value.trim().slice(0,180)===text)input.value="";window.ccOpenCornerChat?.();input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
 function detachRemoteListeners(){
   stopBreakEvents();
   detachChallengeResultListeners();
@@ -14632,8 +14679,10 @@ ensureRemoteAuth().then(() => {
 
 // Friendly skip confirmation. Both the toolbar and Online dialog use this path.
 let cageBeeSkipPending=false;
-function showCageSkipConfirmation(){
+let ccOwnSkipContext=null;
+function showCageSkipConfirmation(ownOnly=false){
   if(cageBeeSkipPending) return;
+  ccOwnSkipContext=ownOnly?{room:remoteRoomRef,seat:remotePlayerIndex,game:wholeCageGameId,started:skipTurnStartMs}:null;
   const modal=document.getElementById('cageBeeOverlay');
   const detail=document.getElementById('cageBeeTarget');
   if(detail) detail.textContent=remoteRoomRef
@@ -14641,10 +14690,12 @@ function showCageSkipConfirmation(){
     : `Skip ${players[currentPlayerIndex]?.name || 'the current player'}'s turn?`;
   if(modal)modal.classList.add('open');
 }
-function closeCageSkipConfirmation(){document.getElementById('cageBeeOverlay')?.classList.remove('open');}
+function closeCageSkipConfirmation(){ccOwnSkipContext=null;document.getElementById('cageBeeOverlay')?.classList.remove('open');}
 async function confirmCageSkip(){
   if(cageBeeSkipPending)return;
+  const own=ccOwnSkipContext;
   closeCageSkipConfirmation();
+  if(own&&(own.room!==remoteRoomRef||own.seat!==remotePlayerIndex||own.game!==wholeCageGameId||own.seat!==currentPlayerIndex||own.started!==skipTurnStartMs))return;
   cageBeeSkipPending=true;
   manualTurnPending=true;
   updateRemoteSkipButton();
@@ -14659,6 +14710,7 @@ async function confirmCageSkip(){
     const snap=await room.child('state').once('value');
     const expectedState=snap.val();
     const prior=expectedState?.currentPlayerIndex;
+    if(own&&(room!==own.room||prior!==own.seat||Number(expectedState?.turnStartedAt)!==Number(own.started))){setStatus('Your turn changed; nothing was skipped.');return;}
     if(!Number.isInteger(prior) || prior<0 || prior>=remoteMaxPlayers){setStatus('Skip unavailable: invalid saved turn.');return;}
     const next=nextPlayablePlayerIndex(prior);
     if(prior===next){setStatus('Skip unavailable: no other occupied player.');return;}
@@ -14884,6 +14936,13 @@ body > .cc-expanded-history #dockChatForm{flex:0 0 auto !important;}
 body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size:16px !important;}
 @media(max-width:700px){body > .cc-expanded-history{inset:5vh 4vw !important;}}
 </style>
+<style id="ccCornerChatStyle">
+body > .cc-expanded-history.cc-corner-chat{inset:auto 12px 12px auto !important;width:min(370px,calc(100vw - 24px)) !important;height:min(390px,48dvh) !important;padding:12px !important;z-index:14000 !important;}
+body > .cc-corner-chat #dockChatForm{display:flex !important;min-height:32px !important;}
+body > .cc-corner-chat #dockChatInput{width:100% !important;min-width:0 !important;}
+body > .cc-corner-chat #dockChatMessages{display:block !important;overflow-wrap:anywhere;}
+body > .cc-corner-chat .game-dock-label{display:flex !important;align-items:center;gap:6px;}
+</style>
 <script id="cageHistoryExpander">
 (() => {
  const activity=document.getElementById('activityTop');
@@ -14892,7 +14951,7 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
  let expanded=null, anchor=null;
  const close=()=>{
    if(expanded){
-     expanded.classList.remove('cc-expanded-history');
+     expanded.classList.remove('cc-expanded-history','cc-corner-chat');
      const btn=expanded.querySelector('.cc-open-history');
      if(btn){btn.textContent='Expand';btn.setAttribute('aria-expanded','false');}
      if(anchor && anchor.parentNode) anchor.replaceWith(expanded);
@@ -14906,6 +14965,8 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
    const label=panel.querySelector('.game-dock-label');if(!label)return;
    const button=document.createElement('button');button.type='button';button.className='cc-open-history';button.textContent='Expand';button.setAttribute('aria-label','Expand '+label.textContent.trim());button.setAttribute('aria-expanded','false');
    label.appendChild(button);
+   const isChat=!!panel.querySelector('#dockChatMessages');
+   if(isChat){window.ccOpenCornerChat=()=>{if(expanded!==panel)button.click();};}
    button.addEventListener('click',()=>{
      const wasOpen=expanded===panel;
      close();
@@ -14915,9 +14976,10 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
      document.body.appendChild(panel);
      expanded=panel;
      panel.classList.add('cc-expanded-history');
+     if(isChat)panel.classList.add('cc-corner-chat');
      button.textContent='Close';button.setAttribute('aria-expanded','true');
-     document.body.classList.add('cc-history-is-open');
-     const history=panel.querySelector('#dockRecent');
+     if(!panel.querySelector("#dockChatMessages"))document.body.classList.add('cc-history-is-open');
+     const history=panel.querySelector('#dockRecent, #dockChatMessages');
      if(history) history.scrollTop=history.scrollHeight;
    });
  });
@@ -14996,7 +15058,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape' && !document
  }
  function fit(){
   if(!valid())return;
-  const points=nodes.filter(n=>Number.isFinite(Number(n.x))&&Number.isFinite(Number(n.y)));
+  const points=nodes.map(ccDisplayPosition).filter(n=>Number.isFinite(Number(n.x))&&Number.isFinite(Number(n.y)));
   if(!points.length){applyZoom(1);viewport.scrollLeft=0;viewport.scrollTop=0;return;}
   const minX=Math.max(0,Math.min(...points.map(n=>Number(n.x)))-35);
   const minY=Math.max(0,Math.min(...points.map(n=>Number(n.y)))-35);
