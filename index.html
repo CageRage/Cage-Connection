@@ -13865,8 +13865,8 @@ async function ensureRemoteMembers(roomValue){
 }
 function setDockChatEnabled(enabled){const i=document.getElementById("dockChatInput"),b=document.getElementById("dockChatSend");if(i)i.disabled=!enabled;if(b)b.disabled=!enabled;}
 function clearDockChat(){const box=document.getElementById("dockChatMessages");if(box)box.innerHTML='<div class="dock-chat-line">Join an online room to chat.</div>';}
-function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>12)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
-function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){input.value="";input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
+function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>80)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
+function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){if(input.value.trim().slice(0,180)===text)input.value="";window.ccOpenCornerChat?.();input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
 function detachRemoteListeners(){
   detachChallengeResultListeners();
   renderRemoteBonusLive(null);if(remoteRoomRef&&remoteStateHandler)remoteRoomRef.child("state").off("value",remoteStateHandler);if(remoteRoomRef&&remoteMembersHandler)remoteRoomRef.child("members").off("value",remoteMembersHandler);if(remoteRoomRef&&remoteChallengeHandler)remoteRoomRef.child("challenge").off("value",remoteChallengeHandler);if(remoteChatQuery&&remoteChatHandler)remoteChatQuery.off("child_added",remoteChatHandler);remoteStateHandler=null;remoteMembersHandler=null;remoteChallengeHandler=null;remoteChatQuery=null;remoteChatHandler=null;setDockChatEnabled(false)}
@@ -14751,6 +14751,13 @@ body > .cc-expanded-history #dockChatForm{flex:0 0 auto !important;}
 body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size:16px !important;}
 @media(max-width:700px){body > .cc-expanded-history{inset:5vh 4vw !important;}}
 </style>
+<style id="ccCornerChatStyle">
+body > .cc-expanded-history.cc-corner-chat{inset:auto 12px 12px auto !important;width:min(370px,calc(100vw - 24px)) !important;height:min(390px,48dvh) !important;padding:12px !important;z-index:14000 !important;}
+body > .cc-corner-chat #dockChatForm{display:flex !important;min-height:32px !important;}
+body > .cc-corner-chat #dockChatInput{width:100% !important;min-width:0 !important;}
+body > .cc-corner-chat #dockChatMessages{display:block !important;overflow-wrap:anywhere;}
+body > .cc-corner-chat .game-dock-label{display:flex !important;align-items:center;gap:6px;}
+</style>
 <script id="cageHistoryExpander">
 (() => {
  const activity=document.getElementById('activityTop');
@@ -14759,7 +14766,7 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
  let expanded=null, anchor=null;
  const close=()=>{
    if(expanded){
-     expanded.classList.remove('cc-expanded-history');
+     expanded.classList.remove('cc-expanded-history','cc-corner-chat');
      const btn=expanded.querySelector('.cc-open-history');
      if(btn){btn.textContent='Expand';btn.setAttribute('aria-expanded','false');}
      if(anchor && anchor.parentNode) anchor.replaceWith(expanded);
@@ -14773,6 +14780,8 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
    const label=panel.querySelector('.game-dock-label');if(!label)return;
    const button=document.createElement('button');button.type='button';button.className='cc-open-history';button.textContent='Expand';button.setAttribute('aria-label','Expand '+label.textContent.trim());button.setAttribute('aria-expanded','false');
    label.appendChild(button);
+   const isChat=!!panel.querySelector('#dockChatMessages');
+   if(isChat){window.ccOpenCornerChat=()=>{if(expanded!==panel)button.click();};}
    button.addEventListener('click',()=>{
      const wasOpen=expanded===panel;
      close();
@@ -14782,9 +14791,10 @@ body > .cc-expanded-history .game-dock-label {flex:0 0 auto !important;font-size
      document.body.appendChild(panel);
      expanded=panel;
      panel.classList.add('cc-expanded-history');
+     if(isChat)panel.classList.add('cc-corner-chat');
      button.textContent='Close';button.setAttribute('aria-expanded','true');
-     document.body.classList.add('cc-history-is-open');
-     const history=panel.querySelector('#dockRecent');
+     if(!panel.querySelector("#dockChatMessages"))document.body.classList.add('cc-history-is-open');
+     const history=panel.querySelector('#dockRecent, #dockChatMessages');
      if(history) history.scrollTop=history.scrollHeight;
    });
  });
