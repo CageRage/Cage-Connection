@@ -4032,6 +4032,7 @@ body[data-card-size="compact"] #surface .node::before {
   #cageMilestoneNotice{max-width:100% !important;}
 }
 /* Wikipedia pass: persistent, player-specific filmography shortcut. */
+#scoreDisplay .cc-scarlet-w {display:inline; color:#ed6464 !important;font-weight:900 !important;font-family:Georgia,serif !important;font-size:1em;cursor:help;text-shadow:0 1px 1px #300;white-space:nowrap;}
 #toolbar .utility-text-row > #cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto !important; padding:0 2px 0 5px !important; margin-left:4px !important; border:0 !important; color:#ffd54a !important; font:400 10px/1.2 Arial,sans-serif !important; white-space:nowrap; text-decoration:underline !important; }
 #toolbar .utility-text-row > #cageFilmographyLink::before {display:none !important;}
 #toolbar .toolbar-actions-row .utility-text-row > .cc-turn-inline {flex:1 0 auto !important;overflow:visible !important;}
@@ -5225,10 +5226,18 @@ function updateScoreDisplay() {
     const entries = players.map(p => [p.name, Number(p.score || 0)]);
     // V76 TEST: Board total is still calculated for game logic, but not displayed.
     scoreDisplay.replaceChildren();
-    entries.forEach(([name, score]) => {
+    entries.forEach(([name, score], seat) => {
       const item = document.createElement("span");
       item.className = "cc-score-entry";
-      item.textContent = `${name}: ${score}`;
+      item.append(document.createTextNode(name));
+      if(wholeCageUnlocked?.[seat]===true){
+        const scarlet=document.createElement("span");
+        scarlet.className="cc-scarlet-w";scarlet.textContent="W";
+        scarlet.title="The Scarlet W — This player has unlocked Wikipedia access.";
+        scarlet.setAttribute("aria-label",scarlet.title);
+        item.append(document.createTextNode(" "),scarlet);
+      }
+      item.append(document.createTextNode(`: ${score}`));
       scoreDisplay.appendChild(item);
     });
   }
