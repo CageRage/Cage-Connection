@@ -4105,7 +4105,11 @@ body[data-card-size="compact"] #surface .node::before {
 })();
 </script>
 <style>
-#ccYourTurnAlert{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:69000;box-sizing:border-box;width:min(86vw,360px);padding:22px;text-align:center;background:linear-gradient(155deg,#4b2e1d,#21140e);color:white;border:2px solid #d7ad55;border-radius:14px;box-shadow:0 12px 60px #000c}
+#ccYourTurnAlert{position:fixed;top:16px;right:16px;left:auto;transform:none;z-index:69000;box-sizing:border-box;width:min(86vw,360px);padding:22px;text-align:center;background:linear-gradient(155deg,#4b2e1d,#21140e);color:white;border:2px solid #d7ad55;border-radius:14px;box-shadow:0 12px 60px #000c}
+#ccWikiPurchaseNotices{position:fixed;left:16px;bottom:16px;z-index:69001;width:min(340px,calc(100vw - 32px));max-height:65vh;overflow:auto;display:grid;gap:8px;}
+.cc-wiki-purchase-notice{padding:14px;background:#171b23;color:#f5eddf;border:1px solid #b99668;border-radius:8px;box-shadow:0 8px 24px #0008;}
+.cc-wiki-purchase-notice strong{color:#e8c781;}
+.cc-wiki-purchase-notice p{margin:8px 0;line-height:1.4;}
 #ccYourTurnAlert h2{margin:0 0 10px;color:#f8d36b;font-size:28px}
 #ccYourTurnAlert p{font-size:18px;margin:0 0 16px}
 #ccYourTurnAlert button{border:1px solid #d7ad55;background:#302015;color:white;padding:10px 24px}
@@ -13775,9 +13779,35 @@ function showCageBeeAnnouncement(notice){
   document.getElementById('cageBeeAnnouncement')?.classList.add('open');
 }
 let ccTurnAlertScope="";
+let ccWikiNoticeScope="";
+let ccWikiNoticeFlags=[];
+function ccObserveWikiPurchases(room,game,flags){
+  const scope=JSON.stringify([room,game,remotePlayerIndex]);
+  const previous=ccWikiNoticeFlags;const same=scope===ccWikiNoticeScope;
+  ccWikiNoticeScope=scope;ccWikiNoticeFlags=flags.slice();
+  if(!same||!remoteRoomRef)return;
+  flags.forEach((active,seat)=>{
+    if(!active||previous[seat]||seat===remotePlayerIndex)return;
+    const panel=document.createElement("section");panel.className="cc-wiki-purchase-notice";panel.setAttribute("role","status");
+    const h=document.createElement("strong");h.textContent="THE WHOLE CAGE";
+    const p=document.createElement("p");p.textContent=`${players[seat]?.name||`Player ${seat+1}`} has unlocked unlimited Wikipedia access for 20 points.`;
+    const joke=document.createElement("p");joke.textContent="Some players rely on their knowledge. Others rely on the National Treasure of the Internet.";
+    const close=document.createElement("button");close.type="button";close.textContent="Noted";close.onclick=()=>{panel.remove();if(!host.children.length)host.remove();};
+    let host=document.getElementById("ccWikiPurchaseNotices");if(!host){host=document.createElement("div");host.id="ccWikiPurchaseNotices";document.body.append(host);}
+    panel.append(h,p,joke,close);host.append(panel);
+  });
+}
 let ccTurnAlertOriginalTitle=null;
+let ccTurnAlertTimer=null;
+let ccTurnDesktopNotice=null;
+function ccEnableTurnNotifications(){
+  if(!("Notification" in window)){setStatus("Desktop notifications are unavailable in this browser.");return;}
+  Notification.requestPermission().then(p=>{setStatus(p==="granted"?"Desktop turn notifications enabled.":"Desktop turn notifications not enabled.");}).catch(()=>setStatus("Desktop notifications could not be enabled."));
+}
 function ccDismissTurnAlert(){
   document.getElementById("ccYourTurnAlert")?.remove();
+  clearInterval(ccTurnAlertTimer);ccTurnAlertTimer=null;
+  if(ccTurnDesktopNotice){ccTurnDesktopNotice.close();ccTurnDesktopNotice=null;}
   if(ccTurnAlertOriginalTitle!==null){document.title=ccTurnAlertOriginalTitle;ccTurnAlertOriginalTitle=null;}
 }
 function ccShouldAlertTurn(previous,next,seat,sameGame){return sameGame&&Number.isInteger(previous)&&Number.isInteger(seat)&&previous!==seat&&next===seat;}
@@ -13794,8 +13824,15 @@ function ccObserveTurnAlert(room,game,previous,next){
   const button=document.createElement("button");button.type="button";button.textContent="Let's Play";button.onclick=ccDismissTurnAlert;
   const gif=document.createElement("img");gif.src="tmp.gif";gif.alt="Nicolas Cage reaction from Vampire's Kiss";gif.style.cssText="display:block;width:100%;max-height:32dvh;object-fit:contain;border-radius:8px;margin:0 auto 14px";gif.onerror=()=>gif.remove();
   const skip=document.createElement("button");skip.type="button";skip.textContent="Skip My Turn";skip.onclick=()=>{if(remotePlayerIndex!==currentPlayerIndex)return;showCageSkipConfirmation(true);};
-  box.append(gif,h,p,button,skip);document.body.append(box);
+  if("Notification" in window&&Notification.permission==="default"){
+    const enable=document.createElement("button");enable.type="button";enable.textContent="Enable Desktop Alerts";enable.onclick=()=>{ccEnableTurnNotifications();enable.remove();};box.append(gif,h,p,button,skip,enable);
+  }else box.append(gif,h,p,button,skip);
+  document.body.append(box);
   ccTurnAlertOriginalTitle=document.title;document.title="Your turn! — Cage Connection";
+  ccTurnAlertTimer=setInterval(()=>{if(remotePlayerIndex!==currentPlayerIndex||!remoteRoomRef){ccDismissTurnAlert();return;}document.title=document.title===ccTurnAlertOriginalTitle?"Your turn! — Cage Connection":ccTurnAlertOriginalTitle;},1100);
+  if((document.hidden||!document.hasFocus())&&"Notification" in window&&Notification.permission==="granted"){
+    try{ccTurnDesktopNotice=new Notification("Your turn! — Cage Connection",{body:"You’re Next.",tag:"cage-your-turn"});ccTurnDesktopNotice.onclick=()=>window.focus();}catch(e){console.warn("Desktop turn notification unavailable",e);}
+  }
 }
 function applyRemoteState(state){
   const previousTurn=currentPlayerIndex;
@@ -13889,6 +13926,7 @@ function applyRemoteState(state){
     updateDockFromStatus(`${players[currentPlayerIndex].name}'s turn.`);
     refreshOnlinePanel();
     if (cageLastObservedRemoteTurn !== undefined && cageLastObservedRemoteTurn !== currentPlayerIndex && typeof window.rotateCageQuotePhoto === 'function') window.rotateCageQuotePhoto();
+    ccObserveWikiPurchases(roomKey,incomingCheatGameId,wholeCageUnlocked);
     ccObserveTurnAlert(roomKey,incomingCheatGameId,cageLastObservedRemoteTurn,currentPlayerIndex);
     cageLastObservedRemoteTurn=currentPlayerIndex;
     // Ignore a skip that predates joining/reloading; show new skips once per client.
@@ -13949,7 +13987,7 @@ function detachRemoteListeners(){
   detachChallengeResultListeners();
   renderRemoteBonusLive(null);if(remoteRoomRef&&remoteStateHandler)remoteRoomRef.child("state").off("value",remoteStateHandler);if(remoteRoomRef&&remoteMembersHandler)remoteRoomRef.child("members").off("value",remoteMembersHandler);if(remoteRoomRef&&remoteChallengeHandler)remoteRoomRef.child("challenge").off("value",remoteChallengeHandler);if(remoteChatQuery&&remoteChatHandler)remoteChatQuery.off("child_added",remoteChatHandler);remoteStateHandler=null;remoteMembersHandler=null;remoteChallengeHandler=null;remoteChatQuery=null;remoteChatHandler=null;setDockChatEnabled(false)}
 function attachRemoteListeners(){if(!remoteRoomRef)return;detachRemoteListeners();
-ccDismissTurnAlert();ccTurnAlertScope="";
+ccDismissTurnAlert();ccTurnAlertScope="";ccWikiNoticeScope="";ccWikiNoticeFlags=[];document.getElementById("ccWikiPurchaseNotices")?.remove();
   attachChallengeResultListeners();
 remoteStateHandler=snap=>{const state=snap.val();if(state)applyRemoteState(state)};remoteMembersHandler=snap=>{const members=snap.val();if(members)applyRemoteMembers(members)};remoteChallengeHandler=snap=>{const challenge=snap.val();if(challenge)showChallengeEventModal(challenge);else hideChallengeEventModal()};remoteRoomRef.child("state").on("value",remoteStateHandler,err=>{console.error("Remote state listener failed",err);setOnlineMessage("Remote game connection was interrupted.")});remoteRoomRef.child("members").on("value",remoteMembersHandler,err=>{console.error("Remote member listener failed",err);setOnlineMessage("Player-name sync was interrupted.")});remoteRoomRef.child("challenge").on("value",remoteChallengeHandler,err=>{console.error("Challenge listener failed",err);setStatus("Challenge sync was interrupted.")});const box=document.getElementById("dockChatMessages");if(box)box.innerHTML="";remoteChatQuery=remoteRoomRef.child("chat").limitToLast(80);const ccChatAttachedAt=Date.now();remoteChatHandler=snap=>{const msg=snap.val();if(msg){appendDockChat(msg);if(msg.text===CC_EXIT_TEXT&&msg.playerIndex!==remotePlayerIndex&&Number(msg.createdAt)>=ccChatAttachedAt-2000)ccShowExitNotice(msg)}};remoteChatQuery.on("child_added",remoteChatHandler,err=>{console.error("Chat listener failed",err);setStatus("Game Notes chat was interrupted.")});setDockChatEnabled(true)}
 function clearLocalBoardAfterRoomCreated(){
