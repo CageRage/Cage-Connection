@@ -1,0 +1,6 @@
+{
+  "name":"cage-multiplayer",
+  "private":true,
+  "engines":{"node":"22"},
+  "dependencies":{"firebase-admin":"^13","firebase-functions":"^7"}
+}

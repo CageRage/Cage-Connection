@@ -4426,6 +4426,7 @@ body[data-card-size="compact"] #surface .node::before {
           <button type="button" onclick="copyGameInvitation()">Copy Game Invitation</button>
           <button type="button" onclick="shareGameInvitation()">Share Invitation</button>
           <button type="button" class="online-primary" onclick="saveRemoteGameNow()">Save Game</button>
+          <button type="button" hidden id="openExtraSeats" onclick="openExtraSeats()">Open up to 4 seats</button>
           <button id="skipCurrentPlayerButton" type="button" onclick="skipCurrentPlayerForThem()">Skip Current Player's Turn</button>
           <button id="removePlayerButton" type="button" onclick="removeRemotePlayer()" style="display:none">Remove Player 2</button>
           <button type="button" onclick="disableGameSms()">
@@ -8501,11 +8502,7 @@ function showChallengeEventModal(challenge){
       challengeEventText.innerHTML=`<h3>Even the most devoted Cage aficionados have their doubts.</h3><p><strong>${escapeHtml(challenger)}</strong> has challenged your connection:</p><p><strong>${escapeHtml(route)}</strong></p><p>Your connection will stand or fall on the evidence.</p>`;
     }
     challengeWaiting.textContent=`Waiting for ${challenger} to declare the result…`;
-    const closeBtn=document.createElement("button");
-    closeBtn.type="button";
-    closeBtn.textContent=isOwner ? "I Stand by My Work" : "Close Challenge";
-    closeBtn.addEventListener("click",()=>dismissChallengeSpectator(challenge));
-    challengeEventActions.append(closeBtn);
+
   }
   challengeEventOverlay.classList.remove("hidden");
 }
@@ -9586,10 +9583,10 @@ function showActorReuseWarning(conflict, keepDraft=false){
     const link=conflict.connection;
     document.getElementById("actorReuseText").textContent=
       `${conflict.actor} has already been used with ${conflict.movie} in ${link.a?.name||"Movie"} ↔ ${link.b?.name||"Movie"}.`;
-    const permitted=!remoteRoomRef||link.owner===wholeCageSeat();
+    const permitted=!remoteRoomRef||link.owner===wholeCageSeat()||Number.isInteger(link.owner);
     document.getElementById("actorReuseOwnership").textContent=permitted
       ? (keepDraft ? "Break Existing Connection removes the connection shown above and brings you back to your new connection with everything you entered. Click Save Connection to add it to the board." : "Break the old connection or change your new one.")
-      : "Only the existing connection's owner can break it. Change your new connection instead.";
+      : "This connection has no recorded owner. Choose another pairing.";
     breaker.disabled=!permitted;
     overlay.classList.remove("hidden");
     const finish=choice=>{
@@ -9613,6 +9610,9 @@ async function handleActorReuseConflict(conflict, keepDraft=false){
   const context=wholeCageContext();
   const link=conflict.connection;
   const expectedVersion=Number.isSafeInteger(link.editVersion)?link.editVersion:0;
+  if(remoteRoomRef&&link.owner!==context.seat){
+    return strategicBreak(link,"This actor and movie are already paired. Your draft stays open.");
+  }
   if(await showActorReuseWarning(conflict,keepDraft)!=="break")return "change";
   if(!wholeCageContextCurrent(context))return "failed";
   const result=await deleteConnection(link.id,true,brokenActorReuseMessage(conflict),false,{expectedVersion,keepDraft});
@@ -9970,6 +9970,22 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
   if (!wasOpenMovieChain && cageHasOpenMovieChain()) showOpenMovieChainCelebration();
 }
 
+function draftKey(context){
+  return JSON.stringify(["cageDraft",context.scope,context.uid,context.gameId,context.seat,context.turnStartedAt]);
+}
+function restoreConnectionDraft(){
+  const context=wholeCageContext();
+  if(!context.room || context.seat!==currentPlayerIndex || !connectionOverlay.classList.contains("hidden"))return;
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(draftKey(context)));
+    if(!saved)return;
+    const first=nodes.find(n=>n.id===saved.firstId), second=nodes.find(n=>n.id===saved.secondId);
+    if(!first||!second||connectionExists(first.id,second.id))return;
+    connectModeActive=true;
+    connectFirstNode=first;
+    handleConnectClick(second,saved.draft,"Draft restored. Review before saving.");
+  }catch(error){console.warn("Could not restore connection draft",error);}
+}
 function showConnectionDialog(first, second, draft=null, draftMessage="") {
   return new Promise(resolve => {
     connectionDialogSubtitle.textContent = `${first.name} ↔ ${second.name}`;
@@ -10004,11 +10020,23 @@ function showConnectionDialog(first, second, draft=null, draftMessage="") {
       }, 0);
     };
 
+    const draftContext=wholeCageContext();
+    const rememberDraft=()=>{
+      if(!draftContext.room||!wholeCageContextCurrent(draftContext)||!connectionType.value)return;
+      try{
+        sessionStorage.setItem(draftKey(draftContext),JSON.stringify({firstId:first.id,secondId:second.id,
+          draft:{type:connectionType.value,bridgeTitle:bridgeTitleInput.value,leftActor:leftActorInput.value,
+            rightActor:rightActorInput.value,sharedActor:sharedActorInput.value}}));
+      }catch{}
+    };
+    window.addEventListener("pagehide",rememberDraft);
     const refereeControls = [connectionSaveBtn,connectionBridgeBtn,connectionSharedBtn,
       sharedActorInput,bridgeTitleInput,leftActorInput,rightActorInput];
     let closed = false;
     const cleanup = () => {
       closed = true;
+      window.removeEventListener("pagehide",rememberDraft);
+      try{sessionStorage.removeItem(draftKey(draftContext));}catch{}
       refereeControls.forEach(control => control.disabled = false);
       connectionBridgeBtn.removeEventListener("click", chooseBridge);
       connectionSharedBtn.removeEventListener("click", chooseShared);
@@ -10363,15 +10391,13 @@ function renderRemoteBonusLive(live) {
     if (selected) selectedLabels.push(String(choice));
     choices.appendChild(item);
   });
-  put('bonusLiveHint', live.hintUsed ? `Hint: ${String(live.hintText || 'Assist used')}` : '');
+  put('bonusLiveHint', '');
   const displaySelection = selectedLabels.length ? selectedLabels.join(', ') : selectedValues.join(', ');
   put('bonusLiveSelection', displaySelection ? `Selected answer: ${displaySelection}` : '');
   const hintImg = document.getElementById('bonusLiveHintImage');
   if (hintImg) {
-    const url = live.hintUsed ? String(live.hintImage || '') : '';
-    const allowed = bonusSpectatorImageAllowed(url);
-    hintImg.hidden = !allowed;
-    if (allowed) hintImg.src = url; else hintImg.removeAttribute('src');
+    hintImg.hidden=true;
+    hintImg.removeAttribute("src");
   }
   put('bonusLiveResult', live.phase === 'answered' ? `${live.correct ? 'CORRECT' : 'INCORRECT'} · ${Number(live.scoreChange)>=0?'+':''}${Number(live.scoreChange)||0} points · Correct answer: ${String(live.correctAnswer||'')}` : '');
   const explanation = document.getElementById('bonusLiveExplanation');
@@ -10423,7 +10449,7 @@ function publishBonusLive(change) {
   if (!remoteRoomRef || remotePlayerIndex !== currentPlayerIndex || remoteBonusCommitPending) return Promise.resolve(false);
   const room = remoteRoomRef;
   const seat = remotePlayerIndex;
-  const patch = {...change};
+  const {hintText, hintImage, hintUsed, ...patch} = change;
   const epoch = liveBonusRoundEpoch;
   // Queue each step, so a slow Firebase response cannot make an earlier
   // selection overwrite a newer hint, question, or result.
@@ -10431,7 +10457,7 @@ function publishBonusLive(change) {
     if (epoch !== liveBonusRoundEpoch || remoteRoomRef !== room || remoteBonusCommitPending) return false;
     const result = await room.child('state').transaction(current => {
       if (!current || current.currentPlayerIndex !== seat) return;
-      const existing = current.bonusLive || {};
+      const {hintText, hintImage, hintUsed, ...existing} = current.bonusLive || {};
       if (existing.seat !== undefined && existing.seat !== seat && !['closed','answered'].includes(existing.phase)) return;
       if (existing.phase === 'answered' && patch.phase !== 'choosing') return;
       return {...current, bonusLive: {...((patch.phase === 'choosing' && existing.seat !== seat) ? {} : existing),...patch,seat,
@@ -10941,8 +10967,7 @@ async function useBonusHint(event) {
   } else if (dialog) {
     dialog.scrollTop = scrollPosition;
   }
-  // Only send the hint state to spectators after local controls are updated.
-  publishBonusLive({phase:'question',hintUsed:true,hintText:String(hint.text||''),hintImage:bonusAssetUrl(hint.image)});
+  // Hint contents stay on this device. Scoring still records use.
 }
 
 function selectedBonusAnswer(item) {
@@ -11368,7 +11393,7 @@ cageCheckOverlay.addEventListener("click", e => {
       setStatus("Break Connect mode ON. Click the connection line or center label you want to break.");
     }
 
-function ccConnectionActionDialog(title, paragraphs, actions, fields=[]) {
+function ccConnectionActionDialog(title, paragraphs, actions, fields=[], timeout=0) {
   return new Promise(resolve=>{
     const dialog=document.createElement("dialog");
     dialog.className="cc-connection-action-dialog";
@@ -11388,10 +11413,117 @@ function ccConnectionActionDialog(title, paragraphs, actions, fields=[]) {
     for(const [value,label] of actions){const button=document.createElement("button");button.type="button";button.textContent=label;
       button.onclick=()=>{if(value!=="cancel"&&!form.reportValidity())return;result=value==="cancel"?null:{action:value,values:Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]))};dialog.close();};buttons.append(button);}
     form.addEventListener("submit",e=>e.preventDefault());
-    dialog.addEventListener("close",()=>{dialog.remove();resolve(result);},{once:true});
+    const timer=timeout?setTimeout(()=>dialog.close(),timeout):null;
+    dialog.addEventListener("close",()=>{clearTimeout(timer);dialog.remove();resolve(result);},{once:true});
     document.body.append(dialog);dialog.showModal();
   });
 }
+function cageMove(context, action, fields={}) {
+  if(!wholeCageContextCurrent(context) || !context.room || gameUpdateRequired)
+    throw Error("Reconnect to your game first.");
+  const {roomRoot,roomCode,seat,gameId}=context;
+  return firebase.app().functions("us-central1").httpsCallable("cageMultiplayer")(
+    {roomRoot,roomCode,seat,gameId,action,...fields});
+}
+
+async function openExtraSeats(){
+  const context=wholeCageContext();
+  if(!await ccConnectionActionDialog("The Family Man",["Allow players 3 and 4 to join this game with your room code? New seats start at zero. Existing scores and the board stay in place."],[["expand","Open seats"],["cancel","Cancel"]]))return;
+  try{
+    await cageMove(context,"expand");
+    setOnlineMessage("Four seats available. Share your room code with the other players.");
+  }catch(error){setOnlineMessage(error.message);}
+}
+
+async function strategicBreak(link, warning=""){
+  if(!remoteTurnAllowed())return "failed";
+  const context=wholeCageContext(), id=crypto.randomUUID();
+  const route=link.a.name+" ↔ "+link.b.name;
+  let pending=false;
+  try{
+    await cageMove(context,"pending",{id,connectionId:link.id,owner:link.owner,
+      expectedVersion:link.editVersion??0,aId:link.a.id,bId:link.b.id,turnStartedAt:context.turnStartedAt});
+    pending=true;
+    if(!wholeCageContextCurrent(context))return "failed";
+    const choice=await ccConnectionActionDialog("A Score to Settle?",[
+      warning,route,"Break is a strategic move. "+players[link.owner].name+" keeps their points.",
+      "Think the connection is invalid? Choose Reconsider and use Challenge to dispute it."
+    ].filter(Boolean),[["break","Break Connection"],["cancel","Reconsider"]],[],85000);
+    await cageMove(context,choice?"confirm":"cancel",{id});
+    pending=false;
+    if(!choice)return "change";
+    if(wholeCageContextCurrent(context)){
+      await refreshConnectionState(context);
+      setStatus("Gone in 60 Seconds! "+route+" broken. All points kept.");
+    }
+    return "removed";
+  }catch(error){
+    if(pending && wholeCageContextCurrent(context)){
+      await cageMove(context,"cancel",{id}).catch(()=>{});
+      await refreshConnectionState(context);
+    }
+    setStatus("Break could not be confirmed. "+error.message);
+    return "failed";
+  }
+}
+
+// Separate, read-only surface. Never copy form values, hints or bonus messages.
+let stopBreakEvents=()=>{};
+function listenForBreaks(){
+  const room=remoteRoomRef, box=document.createElement("aside");
+  box.setAttribute("role","status");
+  box.style.cssText="position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);z-index:1000010;background:#21172c;color:white;border-radius:14px;max-width:92vw;pointer-events:none";
+  document.body.append(box);
+  const cards=new Map();
+  function remove(id){
+    const card=cards.get(id);
+    if(card){clearTimeout(card.timer);card.node.remove();cards.delete(id);}
+  }
+  function render(snapshot){
+    if(room!==remoteRoomRef)return;
+    const events=snapshot.val()||{}, now=Date.now()+skipServerTimeOffsetMs;
+    for(const id of cards.keys())if(!events[id])remove(id);
+    for(const [id,e] of Object.entries(events)){
+      const waiting=e.phase==="pending";
+      const duration=(waiting?e.expires:e.at+5500)-now;
+      if(e.gameId!==wholeCageGameId || !(duration>0) || (waiting&&remotePlayerIndex===e.seat)){
+        remove(id);continue;
+      }
+      if(cards.get(id)?.phase===e.phase)continue;
+      remove(id);
+      const actor=players[e.seat]?.name||"Player "+(e.seat+1);
+      const route=[e.aId,e.bId].map(key=>nodes.find(n=>n.id===key)?.name||"Movie").join(" ↔ ");
+      const node=document.createElement("div");
+      node.style.cssText="padding:14px 20px;border:2px solid gold;border-radius:14px";
+      node.textContent=waiting?"A Score to Settle? "+actor+" is considering a strategic break. "+route+" • Points are safe. Only "+actor+" can decide.":
+        e.phase==="confirm"?"Gone in 60 Seconds! "+actor+" broke "+route+". Everyone keeps their points.":
+        "Next • "+actor+" reconsidered. "+route+" stays.";
+      box.append(node);
+      cards.set(id,{node,phase:e.phase,timer:setTimeout(()=>remove(id),duration)});
+    }
+  }
+  const events=room.child("breakEvents");
+  events.on("value",render);
+  const capacity=room.child("maxPlayers");
+  function expand(snapshot){
+    if(room!==remoteRoomRef||snapshot.val()!==4||remoteMaxPlayers>=4)return;
+    while(players.length<4)players.push({name:"Player "+(players.length+1),score:0});
+    remoteMaxPlayers=4;
+    document.getElementById("openExtraSeats").hidden=true;
+    room.child("members").once("value").then(s=>{if(room===remoteRoomRef)applyRemoteMembers(s.val());});
+    updateScoreDisplay();
+  }
+  if(remoteRoomRoot===SECURE_ROOM_ROOT)capacity.on("value",expand);
+  const button=document.getElementById("openExtraSeats");
+  button.hidden=remoteRoomRoot!==SECURE_ROOM_ROOT||remotePlayerIndex!==0||remoteMaxPlayers===4;
+  stopBreakEvents=()=>{
+    button.hidden=true;
+    events.off("value",render);capacity.off("value",expand);
+    for(const id of cards.keys())remove(id);
+    box.remove();
+  };
+}
+
 async function ccConfirmOwnBreak(c){
   return !!(await ccConnectionActionDialog("Left Behind",["Not every connection is destined to last.","Are you sure you want to break the connection between "+c.a.name+" and "+c.b.name+"?"],[["break","Leave It Behind"],["cancel","Reconsider"]]));
 }
@@ -11406,7 +11538,13 @@ async function ccConfirmOwnBreak(c){
 
       const left = c.a?.name || "first movie";
       const right = c.b?.name || "second movie";
-      if(remoteRoomRef&&c.owner!==wholeCageSeat()){openCheatDialog("A Score to Settle?", "<p>Strategic breaks of another player’s connection are not yet enabled. If you believe this connection is invalid, use Challenge instead.</p>");return;}
+      if(remoteRoomRef&&c.owner!==wholeCageSeat()){
+        if(await strategicBreak(c)==="removed"){
+          breakConnectionMode=false;
+          document.body.classList.remove("break-connect-mode");
+        }
+        return;
+      }
       const ok = await ccConfirmOwnBreak(c);
 
       if (!ok) {
@@ -13860,9 +13998,11 @@ function clearDockChat(){const box=document.getElementById("dockChatMessages");i
 function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>12)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
 function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){input.value="";input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
 function detachRemoteListeners(){
+  stopBreakEvents();
   detachChallengeResultListeners();
   renderRemoteBonusLive(null);if(remoteRoomRef&&remoteStateHandler)remoteRoomRef.child("state").off("value",remoteStateHandler);if(remoteRoomRef&&remoteMembersHandler)remoteRoomRef.child("members").off("value",remoteMembersHandler);if(remoteRoomRef&&remoteChallengeHandler)remoteRoomRef.child("challenge").off("value",remoteChallengeHandler);if(remoteChatQuery&&remoteChatHandler)remoteChatQuery.off("child_added",remoteChatHandler);remoteStateHandler=null;remoteMembersHandler=null;remoteChallengeHandler=null;remoteChatQuery=null;remoteChatHandler=null;setDockChatEnabled(false)}
 function attachRemoteListeners(){if(!remoteRoomRef)return;detachRemoteListeners();
+  listenForBreaks();
 ccDismissTurnAlert();ccTurnAlertScope="";
   attachChallengeResultListeners();
 remoteStateHandler=snap=>{const state=snap.val();if(state)applyRemoteState(state)};remoteMembersHandler=snap=>{const members=snap.val();if(members)applyRemoteMembers(members)};remoteChallengeHandler=snap=>{const challenge=snap.val();if(challenge)showChallengeEventModal(challenge);else hideChallengeEventModal()};remoteRoomRef.child("state").on("value",remoteStateHandler,err=>{console.error("Remote state listener failed",err);setOnlineMessage("Remote game connection was interrupted.")});remoteRoomRef.child("members").on("value",remoteMembersHandler,err=>{console.error("Remote member listener failed",err);setOnlineMessage("Player-name sync was interrupted.")});remoteRoomRef.child("challenge").on("value",remoteChallengeHandler,err=>{console.error("Challenge listener failed",err);setStatus("Challenge sync was interrupted.")});const box=document.getElementById("dockChatMessages");if(box)box.innerHTML="";remoteChatQuery=remoteRoomRef.child("chat").limitToLast(80);remoteChatHandler=snap=>{const msg=snap.val();if(msg)appendDockChat(msg)};remoteChatQuery.on("child_added",remoteChatHandler,err=>{console.error("Chat listener failed",err);setStatus("Game Notes chat was interrupted.")});setDockChatEnabled(true)}
@@ -13949,7 +14089,12 @@ async function joinRemoteGame(){
     setStatus(`Joined room ${code} as Player ${role+1}.`);
     await registerGameSms(code, "onlineJoin");
     finishRemoteConnection("onlineJoin");
-  }catch(error){console.error(error);setOnlineMessage(`Could not join: ${error.message||error}`);}
+  }catch(error){
+    console.error(error);
+    if(String(error.code).toLowerCase().includes("permission")&&!remoteRoomRef)
+      setOnlineMessage("Seat unavailable. Check the code and seat with the host. If you already joined, use Resume. The host can open extra seats in a V5 room.");
+    else setOnlineMessage(`Could not join: ${error.message||error}`);
+  }
 }
 async function saveRemoteGameNow(){
   if(!remoteRoomRef){setOnlineMessage("Create, join, or resume a remote game first.");return;}
@@ -14006,6 +14151,7 @@ async function resumeRemoteGame(sessionOverride=null){
     setOnlineMessage(`Resumed ${root===LEGACY_ROOM_ROOT?"original two-player":"V5"} room ${code}. Live sync is on.`);
     setStatus(`Resumed room ${code}.`);
     closeOnlinePanel();
+    restoreConnectionDraft();
   }catch(error){console.error(error);setOnlineMessage(`Could not resume: ${error.message||error}`)}
 }
 function resumeLastRemoteGame(){const x=getRemoteSession();if(!x){setOnlineMessage("No previously saved room was found on this browser.");return}resumeRemoteGame(x)}
