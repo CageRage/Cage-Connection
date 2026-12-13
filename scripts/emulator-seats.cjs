@@ -25,11 +25,16 @@ async function request(target,uid,value){
   return {status:res.status,body:await res.json()};
 }
 async function run(){
-  const setup=await request('/.settings/rules',null,rules);
+  const activeRules=process.argv[2]?JSON.parse(require('node:fs').readFileSync(process.argv[2],'utf8')):rules;
+  const setup=await request('/.settings/rules',null,activeRules);
   assert.equal(setup.status,200,JSON.stringify(setup.body));
   const state={scores:[15,27,0,0],currentPlayerIndex:1,board:{nodes:[{id:'a'}],connections:[{id:'x'}]}};
-  await request(path,null,{state,maxPlayers:4,members:[{uid:'a',occupied:true},{uid:'b',occupied:true},{occupied:false},{occupied:false}]});
+  await request(path,null,{state,maxPlayers:2,members:[{uid:'a',occupied:true},{uid:'b',occupied:true},{occupied:false},{occupied:false}]});
   const join=(seat,uid)=>request(path+'/members/'+seat,uid,{name:uid,uid,occupied:true});
+  assert.equal((await join(2,'c')).status,401);
+  await request(path+'/maxPlayers',null,3);
+  assert.equal((await join(3,'e')).status,401);
+  await request(path+'/maxPlayers',null,4);
   assert.equal((await join(2,'a')).status,401);
   const race=await Promise.all([join(2,'c'),join(2,'d')]);
   assert.deepEqual(race.map(x=>x.status).sort(),[200,401]);
