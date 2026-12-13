@@ -4032,7 +4032,11 @@ body[data-card-size="compact"] #surface .node::before {
   #cageMilestoneNotice{max-width:100% !important;}
 }
 /* Wikipedia pass: persistent, player-specific filmography shortcut. */
-#cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; border:1px solid #c79a40; border-radius:6px; padding:6px 9px; color:#ffd54a; font-weight:700; text-decoration:none; }
+#toolbar .utility-text-row > #cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto !important; padding:0 2px 0 5px !important; margin-left:4px !important; border:0 !important; color:#ffd54a !important; font:400 10px/1.2 Arial,sans-serif !important; white-space:nowrap; text-decoration:underline !important; }
+#toolbar .utility-text-row > #cageFilmographyLink::before {display:none !important;}
+#toolbar .toolbar-actions-row .utility-text-row > .cc-turn-inline {flex:1 0 auto !important;overflow:visible !important;}
+#toolbar .toolbar-actions-row .utility-text-row .cc-turn-inline #turnDisplay {overflow:visible !important;text-overflow:clip !important;}
+#toolbar .toolbar-actions-row .utility-text-row:has(> #cageFilmographyLink:not([hidden])) {flex-wrap:wrap !important;white-space:normal !important;row-gap:2px !important;}
 #cageFilmographyLink:hover, #cageFilmographyLink:focus-visible { background:#2f2613; text-decoration:underline; }
 #toolbar #cageFilmographyLink[hidden] { display:none !important; }
 </style>
@@ -4177,7 +4181,7 @@ body[data-card-size="compact"] #surface .node::before {
     <button class="utility-text-action" id="arrangeExistingBoardBtn" type="button" onclick="arrangeExistingBoardTest()" title="Repair existing movie positions without changing scores or connections"><span>Arrange Board</span></button>
     <span class="utility-text-field"><span class="utility-field-label">Code:</span><span class="online-status-badge" id="onlineStatusBadge">Offline</span></span>
     <span class="utility-text-field cc-turn-inline" role="status" aria-live="polite" aria-label="Current player turn"><span class="turn-tile-caption">Turn:</span><span id="turnDisplay">Player 1</span></span>
-    <a id="cageFilmographyLink" href="https://en.wikipedia.org/wiki/Nicolas_Cage_filmography#Film" target="_blank" rel="noopener noreferrer" hidden>Cage Filmography ↗</a>
+    <a id="cageFilmographyLink" href="https://en.wikipedia.org/wiki/Nicolas_Cage_filmography#Film" target="_blank" rel="noopener noreferrer" title="Open Nicolas Cage filmography on Wikipedia" hidden>Filmography</a>
   </div>
 </section>
 </div>
