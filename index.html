@@ -5061,7 +5061,9 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCW9X7o1xr-hmB1Xf1vp6J77BP8FZDaanM",authDoma
       document.body.dataset.cardSize = size;
       localStorage.setItem(CARD_SIZE_KEY, size);
       updateCardSizeMenuState();
-      if (arrange && nodes.length) autoArrangeAllComponents();
+      // Card size is a personal display preference, never a multiplayer board write.
+      // Keep shared movie coordinates untouched when changing the local view.
+      if (arrange && nodes.length && !remoteRoomRef) autoArrangeAllComponents();
       else if (typeof draw === "function") draw();
     }
 
