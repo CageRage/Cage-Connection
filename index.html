@@ -5065,6 +5065,7 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCW9X7o1xr-hmB1Xf1vp6J77BP8FZDaanM",authDoma
       // Keep shared movie coordinates untouched when changing the local view.
       if (arrange && nodes.length && !remoteRoomRef) autoArrangeAllComponents();
       else if (typeof draw === "function") draw();
+      if(arrange && remoteRoomRef){renderBoardListMode();setStatus("Personal view: "+size+".");if(window.ccPhoneFitBoard)requestAnimationFrame(()=>window.ccPhoneFitBoard());}
     }
 
     function loadCardSize() {
@@ -9281,8 +9282,9 @@ function renderNode(nodeObj) {
     }
 
     function centerOnNode(nodeObj) {
-      board.scrollLeft = Math.max(0, nodeObj.x - board.clientWidth / 2 + 100);
-      board.scrollTop = Math.max(0, nodeObj.y - board.clientHeight / 2 + 30);
+      const p=ccDisplayPosition(nodeObj);
+      board.scrollLeft = Math.max(0, p.x - board.clientWidth / 2 + 100);
+      board.scrollTop = Math.max(0, p.y - board.clientHeight / 2 + 30);
     }
 
     function openBoardMovieList() {
@@ -12357,12 +12359,27 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       return repeated;
     }
 
+    let ccPersonalLayoutKey=null;
+    let ccPersonalPositions=new Map();
+    function ccPersonalBoardLayout(){
+      if(!remoteRoomRef){ccPersonalLayoutKey=null;ccPersonalPositions.clear();return;}
+      if(document.body.dataset.boardView==="list"||!board.clientWidth)return;
+      const key=JSON.stringify([remoteRoomCode,wholeCageGameId,document.body.dataset.cardSize,board.clientWidth,nodes.map(n=>[n.id,n.x,n.y]),connections.map(c=>[c.id,c.a.id,c.b.id])]);
+      if(key!==ccPersonalLayoutKey){
+        const original=nodes.map(n=>[n,n.x,n.y]);
+        try{ccLayoutBoardPositions();ccPersonalPositions=new Map(nodes.map(n=>[n.id,{x:n.x,y:n.y}]));ccPersonalLayoutKey=key;}
+        finally{for(const [n,x,y] of original){n.x=x;n.y=y;}}
+      }
+      for(const n of nodes){const p=ccPersonalPositions.get(n.id)||n;n.el.style.left=p.x+"px";n.el.style.top=p.y+"px";}
+    }
+    function ccDisplayPosition(n){return remoteRoomRef&&ccPersonalPositions.get(n.id)||n;}
     function draw() {
+      ccPersonalBoardLayout();
       syncChallengeButton();
       ccConnectionDetailsClose();
       svg.innerHTML = "";
       surface.querySelectorAll(".cc-movie-alias").forEach(tile=>tile.remove());
-      const measured = new Map(nodes.map(n=>[n.id,{x:n.x,y:n.y,w:n.el.offsetWidth,h:n.el.offsetHeight}]));
+      const measured = new Map(nodes.map(n=>{const p=ccDisplayPosition(n);return [n.id,{x:p.x,y:p.y,w:n.el.offsetWidth,h:n.el.offsetHeight}];}));
       const boardWidth = board.clientWidth/(window.ccPhoneBoardZoom||1);
       const aliases = ccPlanMovieAliases(measured, connections,
         surface.clientWidth, surface.clientHeight, Math.max(650, Math.min(1000, boardWidth)));
@@ -12563,8 +12580,10 @@ function makeDraggable(obj) {
     if (!moved) return;
 
     const rect = surface.getBoundingClientRect();
-    obj.x = Math.max(20, (e.clientX - rect.left) / (window.ccPhoneBoardZoom || 1) - offsetX);
-    obj.y = Math.max(20, (e.clientY - rect.top) / (window.ccPhoneBoardZoom || 1) - offsetY);
+    const x = Math.max(20, (e.clientX - rect.left) / (window.ccPhoneBoardZoom || 1) - offsetX);
+    const y = Math.max(20, (e.clientY - rect.top) / (window.ccPhoneBoardZoom || 1) - offsetY);
+    if(remoteRoomRef){ccPersonalPositions.set(obj.id,{x,y});draw();e.preventDefault();return;}
+    obj.x=x;obj.y=y;
 
     el.style.left = obj.x + "px";
     el.style.top = obj.y + "px";
@@ -12578,6 +12597,7 @@ function makeDraggable(obj) {
     try { el.releasePointerCapture(e.pointerId); } catch {}
 
     if (moved) {
+      if(remoteRoomRef){draw();return;}
       const openSpot = findOpenGridSpot(obj.x, obj.y, obj.id);
       obj.x = openSpot.x;
       obj.y = openSpot.y;
@@ -13045,7 +13065,7 @@ function makeDraggable(obj) {
       return {rows: maxRow+1, rowHeight:yGap};
     }
 
-    function autoArrangeAllComponents(skipRemoteMaintenance = false) {
+    function ccLayoutBoardPositions() {
       const startX = 80, startY = 90;
       const visited = new Set(), connected = [], singles = [];
       nodes.forEach(n => {
@@ -13072,6 +13092,10 @@ function makeDraggable(obj) {
         n.y = currentY+Math.floor(i/singleCols)*yStep;
         n.el.style.left=n.x+'px'; n.el.style.top=n.y+'px';
       });
+    }
+
+    function autoArrangeAllComponents(skipRemoteMaintenance = false) {
+      ccLayoutBoardPositions();
       focusedNodeId=null;
       clearNodeStates(); redrawNodes(); draw(); applyFocusStyles(); saveBoard();
       if (!skipRemoteMaintenance) syncBoardMaintenanceNow('Edited-connection board');
@@ -14875,7 +14899,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape' && !document
  }
  function fit(){
   if(!valid())return;
-  const points=nodes.filter(n=>Number.isFinite(Number(n.x))&&Number.isFinite(Number(n.y)));
+  const points=nodes.map(ccDisplayPosition).filter(n=>Number.isFinite(Number(n.x))&&Number.isFinite(Number(n.y)));
   if(!points.length){applyZoom(1);viewport.scrollLeft=0;viewport.scrollTop=0;return;}
   const minX=Math.max(0,Math.min(...points.map(n=>Number(n.x)))-35);
   const minY=Math.max(0,Math.min(...points.map(n=>Number(n.y)))-35);
