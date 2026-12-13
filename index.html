@@ -13737,7 +13737,8 @@ function ccObserveTurnAlert(room,game,previous,next){
   const h=document.createElement("h2");h.textContent="Your turn!";
   const p=document.createElement("p");p.textContent=(players[remotePlayerIndex]?.name||"Player")+", you're Next.";
   const button=document.createElement("button");button.type="button";button.textContent="Let's Play";button.onclick=ccDismissTurnAlert;
-  box.append(h,p,button);document.body.append(box);
+  const gif=document.createElement("img");gif.src="tmp.gif";gif.alt="Nicolas Cage reaction from Vampire's Kiss";gif.style.cssText="display:block;width:100%;max-height:32dvh;object-fit:contain;border-radius:8px;margin:0 auto 14px";gif.onerror=()=>gif.remove();
+  box.append(gif,h,p,button);document.body.append(box);
   ccTurnAlertOriginalTitle=document.title;document.title="Your turn! — Cage Connection";
 }
 function applyRemoteState(state){
