@@ -4031,6 +4031,10 @@ body[data-card-size="compact"] #surface .node::before {
   #toolbar .utility-text-row{font-size:11px !important;}
   #cageMilestoneNotice{max-width:100% !important;}
 }
+/* Voluntary exit notice uses chat only, without modifying shared game state. */
+#toolbar #ccExitGameButton[hidden]{display:none !important;}
+#ccExitNotice{position:fixed;right:16px;top:16px;z-index:999999;max-width:min(350px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:1px solid #b99668;border-radius:8px;background:#171b23;color:#f5eddf;box-shadow:0 8px 24px #0008;}
+#ccExitNotice strong{color:#e8c781;}#ccExitNotice p{margin:10px 0;line-height:1.4;}
 /* Wikipedia pass: persistent, player-specific filmography shortcut. */
 #scoreDisplay .cc-scarlet-w {display:inline; color:#ed6464 !important;font-weight:900 !important;font-family:Georgia,serif !important;font-size:1em;cursor:help;text-shadow:0 1px 1px #300;white-space:nowrap;}
 #toolbar .utility-text-row > #cageFilmographyLink { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto !important; padding:0 2px 0 5px !important; margin-left:4px !important; border:0 !important; color:#ffd54a !important; font:400 10px/1.2 Arial,sans-serif !important; white-space:nowrap; text-decoration:underline !important; }
@@ -4178,6 +4182,7 @@ body[data-card-size="compact"] #surface .node::before {
 <section class="top-utility-row game-dock-panel" aria-label="Game controls and turn information">
   <div class="game-dock-label"><span class="dock-symbol">✦</span><span>Game Controls</span></div>
   <div class="utility-text-row">
+    <button class="utility-text-action" id="ccExitGameButton" onclick="ccRequestExit()" type="button" hidden><span>Exit</span></button>
     <button class="utility-text-action" id="mainStartFreshButton" onclick="hardStartFresh()" type="button"><span>Reset</span></button>
     <button class="utility-text-action" id="arrangeExistingBoardBtn" type="button" onclick="arrangeExistingBoardTest()" title="Repair existing movie positions without changing scores or connections"><span>Arrange Board</span></button>
     <span class="utility-text-field"><span class="utility-field-label">Code:</span><span class="online-status-badge" id="onlineStatusBadge">Offline</span></span>
@@ -4436,7 +4441,7 @@ body[data-card-size="compact"] #surface .node::before {
           <button type="button" onclick="disableGameSms()">
             Turn Off Text Notifications
           </button>
-          <button type="button" onclick="leaveRemoteGame()">Leave Game</button>
+          <button type="button" onclick="ccRequestExit()">Exit Game</button>
           <button id="endGameForEveryoneButton" type="button" onclick="endGameForEveryone()" style="display:none">End Game for Everyone</button>
         </div>
       </section>
@@ -13904,6 +13909,35 @@ async function ensureRemoteMembers(roomValue){
 }
 function setDockChatEnabled(enabled){const i=document.getElementById("dockChatInput"),b=document.getElementById("dockChatSend");if(i)i.disabled=!enabled;if(b)b.disabled=!enabled;}
 function clearDockChat(){const box=document.getElementById("dockChatMessages");if(box)box.innerHTML='<div class="dock-chat-line">Join an online room to chat.</div>';}
+const CC_EXIT_TEXT="has left the Page of Cage for the evening. Their points and connections are preserved.";
+let ccExitPending=false;
+function ccRequestExit(){
+  if(!remoteRoomRef||ccExitPending)return;
+  openCheatDialog("LEAVING LAS VEGAS?", "<p>Leave the Page of Cage for the evening? Your points and connections will be preserved. Other players will be notified. Your seat remains in the turn rotation, so the others may need to skip your turns.</p>", '<button type="button" id="ccConfirmExit">Exit Game</button>');
+  const close=document.getElementById("cheatCloseBtn");if(close)close.textContent="Stay and Play";
+  document.getElementById("ccConfirmExit")?.addEventListener("click",ccConfirmExit);
+}
+async function ccConfirmExit(){
+  if(ccExitPending||!remoteRoomRef)return;
+  const room=remoteRoomRef,seat=remotePlayerIndex,game=wholeCageGameId;
+  const name=players[seat]?.name||`Player ${seat+1}`;
+  ccExitPending=true;const btn=document.getElementById("ccConfirmExit");if(btn)btn.disabled=true;
+  try{
+    await room.child("chat").push({name,playerIndex:seat,text:CC_EXIT_TEXT,createdAt:firebase.database.ServerValue.TIMESTAMP});
+    if(room!==remoteRoomRef||game!==wholeCageGameId)return;
+    closeCheatDialog();ccDismissTurnAlert();leaveRemoteGame();
+    setStatus("Farewell sent. Your saved game points and connections are unchanged.");
+  }catch(err){console.error("Exit announcement failed",err);setStatus("Farewell not sent. You are still connected; try Exit again.");}
+  finally{ccExitPending=false;if(btn)btn.disabled=false;}
+}
+function ccShowExitNotice(msg){
+  const old=document.getElementById("ccExitNotice");if(old)old.remove();
+  const panel=document.createElement("section");panel.id="ccExitNotice";panel.setAttribute("role","status");
+  const title=document.createElement("strong");title.textContent="LEAVING LAS VEGAS";
+  const body=document.createElement("p");body.textContent=`${msg.name||"A player"} ${CC_EXIT_TEXT}`;
+  const close=document.createElement("button");close.type="button";close.textContent="Noted";close.onclick=()=>panel.remove();
+  panel.append(title,body,close);document.body.appendChild(panel);
+}
 function appendDockChat(msg){const box=document.getElementById("dockChatMessages");if(!box||!msg)return;if(box.children.length===1&&box.textContent.includes("Join an online room"))box.innerHTML="";const line=document.createElement("div");line.className="dock-chat-line";const name=document.createElement("span");name.className="dock-chat-name";name.textContent=`${String(msg.name||"Player")}: `;const text=document.createElement("span");text.textContent=String(msg.text||"");line.append(name,text);box.appendChild(line);while(box.children.length>80)box.removeChild(box.firstChild);box.scrollTop=box.scrollHeight;}
 function sendDockChat(event){if(event)event.preventDefault();if(!remoteRoomRef||!Number.isInteger(remotePlayerIndex)||remotePlayerIndex<0||remotePlayerIndex>=remoteMaxPlayers){setStatus("Join an online room to use Game Notes chat.");return;}const input=document.getElementById("dockChatInput");const text=String(input?.value||"").trim().slice(0,180);if(!text)return;const name=players[remotePlayerIndex]?.name||`Player ${remotePlayerIndex+1}`;remoteRoomRef.child("chat").push({name,playerIndex:remotePlayerIndex,text,createdAt:firebase.database.ServerValue.TIMESTAMP}).then(()=>{if(input){if(input.value.trim().slice(0,180)===text)input.value="";window.ccOpenCornerChat?.();input.focus();}}).catch(err=>{console.error("Chat send failed",err);setStatus("Chat message could not be sent.");});}
 function detachRemoteListeners(){
@@ -13912,7 +13946,7 @@ function detachRemoteListeners(){
 function attachRemoteListeners(){if(!remoteRoomRef)return;detachRemoteListeners();
 ccDismissTurnAlert();ccTurnAlertScope="";
   attachChallengeResultListeners();
-remoteStateHandler=snap=>{const state=snap.val();if(state)applyRemoteState(state)};remoteMembersHandler=snap=>{const members=snap.val();if(members)applyRemoteMembers(members)};remoteChallengeHandler=snap=>{const challenge=snap.val();if(challenge)showChallengeEventModal(challenge);else hideChallengeEventModal()};remoteRoomRef.child("state").on("value",remoteStateHandler,err=>{console.error("Remote state listener failed",err);setOnlineMessage("Remote game connection was interrupted.")});remoteRoomRef.child("members").on("value",remoteMembersHandler,err=>{console.error("Remote member listener failed",err);setOnlineMessage("Player-name sync was interrupted.")});remoteRoomRef.child("challenge").on("value",remoteChallengeHandler,err=>{console.error("Challenge listener failed",err);setStatus("Challenge sync was interrupted.")});const box=document.getElementById("dockChatMessages");if(box)box.innerHTML="";remoteChatQuery=remoteRoomRef.child("chat").limitToLast(80);remoteChatHandler=snap=>{const msg=snap.val();if(msg)appendDockChat(msg)};remoteChatQuery.on("child_added",remoteChatHandler,err=>{console.error("Chat listener failed",err);setStatus("Game Notes chat was interrupted.")});setDockChatEnabled(true)}
+remoteStateHandler=snap=>{const state=snap.val();if(state)applyRemoteState(state)};remoteMembersHandler=snap=>{const members=snap.val();if(members)applyRemoteMembers(members)};remoteChallengeHandler=snap=>{const challenge=snap.val();if(challenge)showChallengeEventModal(challenge);else hideChallengeEventModal()};remoteRoomRef.child("state").on("value",remoteStateHandler,err=>{console.error("Remote state listener failed",err);setOnlineMessage("Remote game connection was interrupted.")});remoteRoomRef.child("members").on("value",remoteMembersHandler,err=>{console.error("Remote member listener failed",err);setOnlineMessage("Player-name sync was interrupted.")});remoteRoomRef.child("challenge").on("value",remoteChallengeHandler,err=>{console.error("Challenge listener failed",err);setStatus("Challenge sync was interrupted.")});const box=document.getElementById("dockChatMessages");if(box)box.innerHTML="";remoteChatQuery=remoteRoomRef.child("chat").limitToLast(80);const ccChatAttachedAt=Date.now();remoteChatHandler=snap=>{const msg=snap.val();if(msg){appendDockChat(msg);if(msg.text===CC_EXIT_TEXT&&msg.playerIndex!==remotePlayerIndex&&Number(msg.createdAt)>=ccChatAttachedAt-2000)ccShowExitNotice(msg)}};remoteChatQuery.on("child_added",remoteChatHandler,err=>{console.error("Chat listener failed",err);setStatus("Game Notes chat was interrupted.")});setDockChatEnabled(true)}
 function clearLocalBoardAfterRoomCreated(){
   nodes.forEach(n=>{try{n.el.remove()}catch{}});
   nodes=[];
@@ -14312,6 +14346,7 @@ async function removeRemotePlayer(){
 }
 
 function refreshOnlinePanel(){
+  const exit=document.getElementById("ccExitGameButton");if(exit)exit.hidden=!remoteRoomRef;
   prefillRemoteResume();
   const b=document.getElementById("onlineStatusBadge"),c=document.getElementById("onlineConnectedPanel"),r=document.getElementById("onlineRoomCode"),role=document.getElementById("onlineRoleText"),endBtn=document.getElementById("endGameForEveryoneButton"),removeBtn=document.getElementById("removePlayerButton"),skipBtn=document.getElementById("skipCurrentPlayerButton");
   if(remoteRoomCode){
