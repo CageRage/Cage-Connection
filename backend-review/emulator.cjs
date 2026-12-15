@@ -11,7 +11,7 @@ const slots=[1,2,3].map(i=>"($seat === '"+i+"' && data.parent().parent().child('
 function fixture(){
   const claim="auth != null && !data.child('uid').exists() && data.child('occupied').val() === false && newData.child('uid').val() === auth.uid && newData.child('occupied').val() === true && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && ("+slots+") && "+vacant;
   const room={'.read':"auth != null && ("+member+")",members:{$seat:{'.write':claim}}};
-  return require('../scripts/add-qc-credit-rules.cjs')({rules:{secureGames:{$code:{}},secureGamesV5:{$code:room}}});
+  return require('../scripts/add-qc-credit-rules.cjs')({rules:{...require('./prompt-rules.cjs').promptRules(),secureGames:{$code:{}},secureGamesV5:{$code:room}}});
 }
 function token(uid){
   const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
