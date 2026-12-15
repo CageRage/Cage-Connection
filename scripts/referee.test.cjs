@@ -162,3 +162,15 @@ test('audit aliases resolve without changing saved spelling and inconclusive cre
 // Also exercise the staged backend contract in the existing Node CI job.
 require('../backend-review/recovery.test.cjs');
 require('../backend-review/stability.test.cjs');
+
+require('node:test')('Firebase demo integration', {
+  skip: process.env.GITHUB_REF !== 'refs/heads/codex/firebase-stabilization' && process.env.CAGE_EMULATORS !== '1',
+  timeout: 480000
+}, async () => {
+  const {PATH, HOME, JAVA_HOME_21_X64: java} = process.env;
+  const child = require('node:child_process').spawn('bash', [
+    require('node:path').join(__dirname,'../backend-review/run-emulators.sh')
+  ], {stdio:'inherit', env:{HOME, CI:'true', PATH:java ? java+'/bin:'+PATH : PATH}});
+  const [code] = await require('node:events').once(child,'exit');
+  require('node:assert/strict').equal(code,0);
+});
