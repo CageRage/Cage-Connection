@@ -9210,7 +9210,7 @@ function renderNode(nodeObj) {
           movieAddPendingIds.clear();
           movieAddCommittedIds.clear();
         }
-        movieAddPendingIds.add(created.id);
+        rememberPendingMovie(created.id);
       }
       saveBoard();
       draw();
@@ -9239,7 +9239,22 @@ function renderNode(nodeObj) {
     // local UI already contains the newly added cards.
     let movieAddCommittedIds = new Set();
     let movieAddPendingIds = new Set();
-    let movieAddInFlight = false;
+    const pendingMovieData = new Map();
+    let movieAddScope = null;
+    let movieAddInFlight = null;
+    function sameMovieTurn(c) {
+      return wholeCageContextCurrent(c) && c.turnStartedAt===skipTurnStartMs;
+    }
+    function rememberPendingMovie(id) {
+      if (!sameMovieTurn(movieAddScope)) {
+        movieAddPendingIds.clear();
+        pendingMovieData.clear();
+        movieAddInFlight=null;
+        movieAddScope=wholeCageContext();
+      }
+      const card=getBoardData().nodes.find(n=>n.id===id);
+      if(card){pendingMovieData.set(id,structuredClone(card));movieAddPendingIds.add(id);}
+    }
     let movieAddRoomCode = null;
 
     function syncAddedMovieBoardNow() {
@@ -9251,16 +9266,20 @@ function renderNode(nodeObj) {
       }
       // Capture only uncommitted cards; never upload local connections or scores.
       if (movieAddInFlight || !movieAddPendingIds.size) return;
-      movieAddInFlight = true;
+      if(!sameMovieTurn(movieAddScope))return;
+      const batch=movieAddInFlight={context:movieAddScope};
       const roomAtStart = remoteRoomCode;
       const refAtStart = remoteRoomRef;
       const pending = new Set(movieAddPendingIds);
-      const candidates = getBoardData().nodes.filter(n => pending.has(n.id));
+      const visible=new Map(getBoardData().nodes.map(n=>[n.id,n]));
+      const candidates = [...pending].map(id=>visible.get(id)||pendingMovieData.get(id)).filter(Boolean);
       // Serialize against turn changes in the *same state transaction*.
       // A board-only transaction cannot see that the turn changed while a picker was open.
       const seatAtStart = remotePlayerIndex;
       refAtStart.child("state").transaction(current => {
-        if (!current || Number(current.currentPlayerIndex) !== seatAtStart) return;
+        if (!current || Number(current.currentPlayerIndex) !== seatAtStart ||
+            (current.turnStartedAt??null)!==batch.context.turnStartedAt ||
+            (current.bonusGameId||'legacy:'+roomAtStart)!==batch.context.gameId) return;
         const board = current.board || {nodes:[],connections:[]};
         const existingNodes = Array.isArray(board.nodes) ? board.nodes : [];
         const existingConnections = Array.isArray(board.connections) ? board.connections : [];
@@ -9277,23 +9296,25 @@ function renderNode(nodeObj) {
         }
         return {...current,board:{...board,nodes:result,connections:existingConnections}};
       }, (error, committed, snapshot) => {
-        movieAddInFlight = false;
+        if(movieAddInFlight!==batch)return;
+        movieAddInFlight=null;
+        if(!sameMovieTurn(batch.context))return;
         if (roomAtStart !== remoteRoomCode || refAtStart !== remoteRoomRef) return;
         if (error || !committed) {
           console.error("Movie add transaction failed", error || "not committed (turn changed)");
           setOnlineMessage("Movie not added: it isn't your turn, or the save was rejected.");
           if (!committed && !error) showCageNotYourTurnWarning();
-          // The optimistic local card must not remain after a rejected save.
-          refAtStart.child("state").once("value").then(snap=>{
-            if (refAtStart===remoteRoomRef && snap.exists()) applyRemoteState(snap.val());
-          }).catch(err=>console.error("Could not refresh rejected movie addition",err));
-          movieAddPendingIds.clear();
+          // A failed batch must not discard cards queued during its request.
+          for(const id of pending){movieAddPendingIds.delete(id);pendingMovieData.delete(id);}
+          refreshConnectionState(batch.context).finally(()=>{
+            if(sameMovieTurn(batch.context)&&movieAddPendingIds.size)syncAddedMovieBoardNow();
+          });
           return;
         }
         const savedIds = new Set((snapshot?.val()?.board?.nodes || []).map(n => n.id));
         const rejected = new Set();
         for (const id of pending) {
-          movieAddPendingIds.delete(id);
+          movieAddPendingIds.delete(id);pendingMovieData.delete(id);
           if (savedIds.has(id)) movieAddCommittedIds.add(id);
           else rejected.add(id);
         }
@@ -9973,7 +9994,7 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
           for (const card of pendingMovieCards) {
             if (!nodes.some(n => n.id === card.id)) {
               createNodeFromData(card);
-              movieAddPendingIds.add(card.id);
+              rememberPendingMovie(card.id);
             }
           }
           saveBoard();
@@ -15658,9 +15679,9 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=actionable-review-2" defer></script>
-<script src="board-qc-online.js?v=persistent-referee-2" defer></script>
-<script src="board-referee-trial.js?v=persistent-referee-2" defer></script>
+<script src="board-qc.js?v=room-evidence-3" defer></script>
+<script src="board-qc-online.js?v=room-evidence-3" defer></script>
+<script src="board-referee-trial.js?v=room-evidence-3" defer></script>
 
 </body>
 </html> 

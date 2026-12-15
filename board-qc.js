@@ -264,7 +264,13 @@
     if (autoRoomRef!==room.ref || !autoRoomCredits) {
       autoRoomRef=room.ref;
       // An unavailable room must not cause hundreds of repeated reads or writes.
-      autoRoomCredits=loadSharedCredits(room).catch(()=>null);
+      autoRoomCredits=loadSharedCredits(room).then(credits=>{
+        const current=confirmationRoom();
+        if(current?.ref!==room.ref||current.uid!==room.uid)return null;
+        if(autoRoomCredits===pending){sharedRoom=room;sharedCredits=credits;}
+        return credits;
+      }).catch(()=>null);
+      const pending=autoRoomCredits;
     }
     return {room,credits:autoRoomCredits};
   }
@@ -287,6 +293,29 @@
     await withFirebaseTimeout(context.room.ref.child('qcCreditConfirmations').child(context.room.uid).child(entryId).set({key,source}));
     credits.set(key,{source,entryId,own:true});
     return true;
+  };
+  window.ccRefreshRoomEvidence=async ()=>{
+    const room=confirmationRoom(), request=openRequest;
+    if(!room)return typeof remoteRoomRef==='undefined'||!remoteRoomRef;
+    let credits;
+    try { credits=await loadSharedCredits(room); } catch { return false; }
+    const current=confirmationRoom();
+    if(request!==openRequest||current?.ref!==room.ref||current.uid!==room.uid)return false;
+    sharedRoom=room;
+    sharedCredits=credits;
+    if(autoRoomRef===room.ref)autoRoomCredits=Promise.resolve(credits);
+    sharedStatus='';
+    return true;
+  };
+  window.ccExactManualCredit=(link,slot,credit)=>{
+    if(!link?.id||typeof getBoardData!=='function'||creditNeedsReview(credit.title,credit.actor))return false;
+    const nodes=getBoardData().nodes;
+    const name=id=>nodes.find(n=>String(n.id)===String(id))?.name;
+    const a=name(link.aId),b=name(link.bId);
+    if(!a||!b)return false;
+    const key=JSON.stringify([link.id,link.aId,link.bId,a,b,link.type,link.editVersion??0,slot,
+      credit.title,credit.actor,link.bridgeProductionId??null,link.bridgeMediaType??null,link.bridgeYear??null]);
+    return !!(sharedFor(key)?.source||creditSource(readConfirmations().get(key)));
   };
   async function openQc() {
     window.ccRefereeObserveBoard?.();
@@ -1042,6 +1071,7 @@
     }
     if(!overlay?.contains(status)||confirmationRoom()?.ref!==room.ref)return;
     sharedCredits=credits;
+    if(autoRoomRef===room.ref)autoRoomCredits=Promise.resolve(credits);
     sharedStatus='';
     show(overlay.querySelector('#ccBoardQcDialog').scrollTop);
   }

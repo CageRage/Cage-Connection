@@ -126,10 +126,16 @@
           if(window.ccRefereeCreditNeedsReview?.(credit.title,credit.actor)){
             results.push({...credit,source:null});continue;
           }
+          const shared=await Promise.resolve(window.ccRefereeReadSharedCredit?.(credit,link,results.length)).catch(()=>null);
+          if(!isCurrent())break;
+          // Manual testimony is scoped to this appearance and must not become automatic evidence.
+          if(window.ccExactManualCredit?.(link,results.length,credit)){
+            results.push({...credit,source:null});continue;
+          }
           const cached = saved[results.length];
           const published = window.ccPublishedCreditSource?.(credit.title,credit.actor,credit.year,credit.type);
           const source = published ||
-            await Promise.resolve(window.ccRefereeReadSharedCredit?.(credit,link,results.length)).catch(()=>null) ||
+            shared ||
             (cached?.title===credit.title && cached.actor===credit.actor && cached.year===credit.year && cached.type===credit.type && /^https?:\/\//.test(cached.source||'') ? cached.source : null) ||
             await window.ccLookupLiveCastCredit?.({...credit,actor:window.ccCanonicalActorName?.(credit.actor)||credit.actor});
           if (!isCurrent()) break;

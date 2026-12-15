@@ -158,3 +158,49 @@ test('audit aliases resolve without changing saved spelling and inconclusive cre
  assert.ok(w.ccRefereeCreditNeedsReview('Ghost Rider: Spirit of Vengeance','Michael Pennington'));
  assert.equal(w.ccRefereeCreditNeedsReview('The Iron Lady','Michael Pennington'),null);
 });
+test('manual evidence respects exact slot, edit, room and failed refresh',async()=>{
+ const key=JSON.stringify(['x','1',2,'A','B','bridge',0,1,'Bridge','Left',null,null,2003]);
+ let records={},offline=false;
+ const room={child:()=>({once:async()=>{if(offline)throw Error();return {val:()=>records}}})};
+ const c=context({getBoardData:()=>board,remoteRoomRef:room,firebase:{auth:()=>({currentUser:{uid:'u'}})},withFirebaseTimeout:p=>p});
+ vm.runInContext(read('board-qc.js'),c);
+ const w=c.window,credit={title:'Bridge',actor:'Left'};
+ assert.ok(await w.ccRefreshRoomEvidence());
+ assert.equal(w.ccExactManualCredit(link,1,credit),false);
+ records={other:{k:{key,source:'https://example.org/cast'}}};
+ assert.ok(await w.ccRefreshRoomEvidence());
+ assert.ok(w.ccExactManualCredit(link,1,credit));
+ assert.equal(w.ccExactManualCredit(link,2,credit),false);
+ assert.equal(w.ccExactManualCredit({...link,editVersion:1},1,credit),false);
+ offline=true;assert.equal(await w.ccRefreshRoomEvidence(),false);
+ c.remoteRoomRef={};assert.equal(w.ccExactManualCredit(link,1,credit),false);
+});
+test('failed movie batch leaves later cards queued across refresh and rejects stale turns',async()=>{
+ const html=read('index.html'),requests=[];
+ let cards=[],turn=10;
+ const remoteRoomRef={child:()=>({transaction:(update,finish)=>requests.push({update,finish})})};
+ const c=context({remoteRoomRef,remoteRoomCode:'ABC234',remotePlayerIndex:0,applyingRemoteState:false,
+  wholeCageContext:()=>({turnStartedAt:turn,gameId:'g'}),wholeCageContextCurrent:x=>!!x,skipTurnStartMs:turn,
+  getBoardData:()=>({nodes:cards}),structuredClone,movieCardKey:x=>x,setOnlineMessage:()=>{},
+  refreshConnectionState:async()=>{cards=[]}});
+ vm.runInContext(html.slice(html.indexOf('let movieAddCommittedIds'),html.indexOf('function centerOnNode(nodeObj)')),c);
+ function add(id){cards.push({id,name:id});c.rememberPendingMovie(id);c.syncAddedMovieBoardNow()}
+ add('A');add('B');assert.equal(requests.length,1);
+ requests[0].finish(Error('offline'),false);await new Promise(r=>setImmediate(r));
+ const state={turnStartedAt:10,currentPlayerIndex:0,bonusGameId:'g',board:{nodes:[{id:'C',name:'C'}]}};
+ assert.equal(requests.length,2);
+ assert.deepEqual(Array.from(requests[1].update(state).board.nodes,n=>n.id),['C','B']);
+ assert.equal(requests[1].update({...state,turnStartedAt:11}),undefined);
+ assert.equal(requests[1].update({...state,bonusGameId:'another'}),undefined);
+});
+test('extended search refreshes before checking and pauses when offline',async()=>{
+ const holder={isConnected:true},button={isConnected:true};
+ let click,reads=0,checks=0,offline=true;
+ const c=context({document:{getElementById:()=>holder,addEventListener:(name,fn)=>{if(name==='click')click=fn}}});
+ c.window.ccRefreshRoomEvidence=async()=>{reads++;return !offline};
+ c.window.ccBoardQcVerifyConnections=()=>{checks++;return {results:[{checks:[{status:'confirmed'}]}]}};
+ vm.runInContext(read('board-qc-online.js'),c);
+ const start=async()=>{click({target:{closest:()=>button}});await new Promise(r=>setImmediate(r));assert.equal(button.disabled,false)};
+ await start();assert.equal(checks,0);assert.match(holder.textContent,/unavailable/);
+ offline=false;await start();assert.equal(reads,2);assert.equal(checks,1);assert.match(holder.textContent,/No unresolved/);
+});

@@ -180,21 +180,26 @@
     if(typeof window.ccBoardQcVerifyConnections!=='function')return;
     const holder=document.getElementById('ccQcInternetResults');
     if(!holder||activeHolder===holder)return;
-    const checks=window.ccBoardQcVerifyConnections().results
-      .flatMap(r=>r.checks.filter(x=>['review','unverified'].includes(x.status)&&x.production!=='Game rule')
-        .map(x=>({connection:r.label,production:x.production,actor:x.actor})));
-    const unique=[...new Map(checks.map(x=>[norm(x.production)+'|'+norm(x.actor),x])).values()];
-    if(!unique.length){holder.textContent='No unresolved cast appearances need online research.';return;}
     activeHolder=holder;button.disabled=true;
-    const cached=new Map();
-    let verified=0,open=0;
-    // Small batches protect the public API from bursts and avoid hitting rate limits.
-    const batches=[];
-    for(let i=0;i<unique.length;i+=8)batches.push(unique.slice(i,i+8));
-    holder.replaceChildren();
-    const summary=document.createElement('p');holder.appendChild(summary);
-    const results=document.createElement('div');holder.appendChild(results);
     try{
+      if(!await window.ccRefreshRoomEvidence?.()){
+        holder.textContent='Room confirmations unavailable. Reopen Verify the Entire Board to retry.';
+        return;
+      }
+      if(!holder.isConnected||activeHolder!==holder)return;
+      const checks=window.ccBoardQcVerifyConnections().results
+        .flatMap(r=>r.checks.filter(x=>['review','unverified'].includes(x.status)&&x.production!=='Game rule')
+          .map(x=>({connection:r.label,production:x.production,actor:x.actor})));
+      const unique=[...new Map(checks.map(x=>[norm(x.production)+'|'+norm(x.actor),x])).values()];
+      if(!unique.length){holder.textContent='No unresolved cast appearances need online research.';return;}
+      const cached=new Map();
+      let verified=0,open=0;
+      // Small batches protect the public API from bursts and avoid hitting rate limits.
+      const batches=[];
+      for(let i=0;i<unique.length;i+=8)batches.push(unique.slice(i,i+8));
+      holder.replaceChildren();
+      const summary=document.createElement('p');holder.appendChild(summary);
+      const results=document.createElement('div');holder.appendChild(results);
       for(let bi=0;bi<batches.length;bi++){
         for(const item of batches[bi]){
           if(!holder.isConnected||activeHolder!==holder)return;
