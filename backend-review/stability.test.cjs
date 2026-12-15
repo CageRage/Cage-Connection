@@ -137,3 +137,21 @@ test('shared evidence survives read failure but never transfers to another edit 
   active=false;
   assert.equal(cache.lookup(key(1)).status,'inactive');
 });
+
+test('catalog uses canonical titles and rejects non-catalog names',async()=>{
+  const {catalog}=require('./catalog.cjs');
+  assert.throws(()=>catalog([]));
+  const approved=catalog(['City of Angels','A','B']);
+  assert.equal(approved.resolveTitle('City of Angles'),'City of Angels');
+  assert.equal(approved.resolveTitle('Unknown'),undefined);
+  assert.equal(approved.resolveTitle('constructor'),undefined);
+  const {data,deps,room}=setup();
+  const handler=createStability({...deps,...approved});
+  data.movie.name='City of Angles';
+  const call=()=>handler({auth:{uid:'three'},data});
+  assert.equal((await call()).status,'saved');
+  assert.equal(room().state.board.nodes.at(-1).name,'City of Angels');
+  data.movie={...data.movie,id:'movie-bb',name:'City of Angels'};
+  data.requestId='request-b';
+  assert.equal((await call()).reason,'duplicate');
+});
