@@ -58,3 +58,15 @@ const recovery = createCageRecovery({
 billing-alert.json is an inactive Cloud Monitoring policy template. Review it in staging, select a notification channel, verify delivery and explicitly enable it only after approval. Add separate platform 5xx, availability and application rejection-rate monitoring. The handler logs no request body. The existing gameplay handler needs equivalent structured outcome logging in its private source.
 
 Run node --test scripts/referee.test.cjs for all tests including recovery, server and client helpers. The transaction harness uses synthetic snapshots with forced races and lost acknowledgements. It does not exercise real network, IAM, rules or SDK behavior. Follow the review’s isolated emulator checklist, then test the private deployed functions in staging with authenticated browser sessions, V4 and V5 fixtures and delayed callbacks. Require review before any deployment. Never roll back a software change by restoring old game data.
+
+## Reproduce the isolated checks
+
+Use Node 22, npm, Bash and Java 21 on a clean machine with ports 5001, 9099 and 9100 free. From the repository root run `bash backend-review/run-emulators.sh`. The stabilization branch CI also runs this through the referee test suite. Dependency downloads require internet. No Firebase sign-in or live room code is needed.
+
+The script constructs a disposable demo-cage project and starts Auth, Functions and Realtime Database on loopback. Five synthetic identities exercise the proposed callable and a limited rules fixture. Never publish the fixture. It omits unrelated production grants and validators.
+
+- Two seats stay capped at two. In a four-seat game with two occupied seats, simultaneous claims compete for seat three. Seat four remains available. All members read the same saved board, scores and queue. A fifth account cannot claim or read the room.
+- Check anonymous authentication, protocol mismatch, seat ownership, out-of-turn evidence submission and author protection.
+- Check owner-only recovery via the callable, stale turns, concurrent additions, retry receipts, duplicate titles and read-only legacy ownership checks.
+
+A shared queue read does not exercise browser delivery or dismissal. A placeholder draft checks preservation of unknown fields. Test actual browser drafts separately. Recovery checks cover existing reservations only. Test initial question selection, private data visibility through every read path, research suppression, action permissions, Break scoring and Challenge dialogs in private staging against the complete source and rules before rollout. Keep the production client and functions unchanged pending review.
