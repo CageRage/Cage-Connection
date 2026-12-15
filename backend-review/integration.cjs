@@ -34,6 +34,9 @@ async function seed(capacity=4){
     state:{currentPlayerIndex:0,scores:[12,9,0,0].slice(0,capacity),turnStartedAt:100,bonusGameId:'test',bonusUsedThisTurn:true,
       board:{nodes:[{id:'old-a',name:'A',x:5,y:3},{id:'old-b',name:'B',x:8,y:3}],connections:[{id:'old-link',aId:'old-a',bId:'old-b',owner:1}]}},
     bonusReservation:{gameId:'test',seat:0,uid:users[0].localId,answered:false,questionId:'Q1',turnStartedAt:100,hintUsed:true},
+    history:{old:{event:'prior-move'}},
+    qcCreditConfirmations:{[users[1].localId]:{['a'.repeat(64)]:{key:'previous',source:'https://example.org/prior'}}},
+    draftSentinel:{text:'local draft stand-in'},
     challengeResultQueue:{first:{phase:'queued'}}};
   assert.equal((await read(path,null,room)).status,200);
   return room;
