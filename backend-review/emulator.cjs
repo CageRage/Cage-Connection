@@ -61,4 +61,5 @@ async function run(){
   assert.equal((await request(path+'/state/scores/0','a',99)).status,401);
   console.log('Seat, spectator, score and credit checks passed');
 }
-run();
+module.exports={fixture};
+if(require.main===module) run();
