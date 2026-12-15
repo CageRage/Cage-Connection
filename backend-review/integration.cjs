@@ -114,3 +114,50 @@ test('legacy V4 room still recognizes the existing owner without migration',asyn
   assert.equal((await call(users[1],{roomRoot:'secureGames',seat:1})).status,'owned');
   assert.deepEqual((await read(legacy)).body,room);
 });
+
+test('all four can observe one resolution, only responder can answer, hints stay separate',async()=>{
+  const room=await seed();
+  room.members=users.slice(0,4).map((_,i)=>member(i));
+  assert.equal((await read(path,null,room)).status,200);
+  const hint='demoPrivateHints/ABC234/2';
+  const secret={recipient:users[2].localId,text:'private clue'};
+  assert.equal((await read(hint,null,secret)).status,200);
+  const event='demoPrompts/ABC234/request1';
+  const prompt={audience:room.members.map(m=>m.uid),responder:users[2].localId,
+    responderSeat:'2',status:'open',kind:'strategicBreak',expiresAt:Date.now()+120000};
+  assert.equal((await read(event,null,prompt)).status,200);
+  const answer=(i,v)=>read(event+'/response',users[i],v);
+  for(const [i,user] of users.entries()){
+    const visible=await read(event,user);
+    if(i<4) assert.deepEqual(visible.body,prompt);
+    else assert.equal(visible.status,401);
+    const clue=await read(hint,user);
+    if(i===2)assert.deepEqual(clue.body,secret);
+    else {
+      assert.equal(clue.status,401);
+      assert.equal((await answer(i,'confirm')).status,401);
+    }
+    assert.equal((await read(event,user,prompt)).status,401);
+    assert.equal((await read(hint,user,secret)).status,401);
+  }
+  assert.equal((await answer(2,'other')).status,401);
+  const race=await Promise.all([answer(2,'confirm'),answer(2,'cancel')]);
+  assert.deepEqual(race.map(x=>x.status).sort(),[200,401]);
+  const response=race.find(x=>x.status===200).body;
+  assert.equal((await answer(2,null)).status,401);
+  for(const user of users.slice(0,4))
+    assert.deepEqual((await read(event,user)).body,{...prompt,response});
+  assert.deepEqual((await read(path)).body,room);
+  assert.deepEqual((await read(hint,users[2])).body,secret);
+  for(const change of [{expiresAt:1},{status:'closed'}]){
+    await read(event,null,{...prompt,...change});
+    assert.equal((await answer(2,'confirm')).status,401);
+  }
+  await read(event,null,prompt);
+  await read(path+'/members/2',null,member(4));
+  for(const i of [2,4]){
+    assert.equal((await read(hint,users[i])).status,401);
+    assert.equal((await read(event,users[i])).status,401);
+    assert.equal((await answer(i,'confirm')).status,401);
+  }
+});
