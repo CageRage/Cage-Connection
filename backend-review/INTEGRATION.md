@@ -70,3 +70,13 @@ The script constructs a disposable demo-cage project and starts Auth, Functions 
 - Check owner-only recovery via the callable, stale turns, concurrent additions, retry receipts, duplicate titles and read-only legacy ownership checks.
 
 A shared queue read does not exercise browser delivery or dismissal. A placeholder draft checks preservation of unknown fields. Test actual browser drafts separately. Recovery checks cover existing reservations only. Test initial question selection, private data visibility through every read path, research suppression, action permissions, Break scoring and Challenge dialogs in private staging against the complete source and rules before rollout. Keep the production client and functions unchanged pending review.
+
+## Four-player prompt trial
+
+The two demo paths in prompt-rules.cjs are separate from any member-readable room. Firebase parent read grants cannot be revoked by child rules. Never duplicate private hints or bonus answers in a room snapshot, prompt, log or shared queue. Existing private data handling requires separate review.
+
+**Backend** — A trusted producer creates a unique event with the occupied seat-to-UID audience snapshot, responder UID, responder seat (string key), expiry in server milliseconds, kind and open status. Publish only an opaque event ID through the existing notification channel. Clients read one event at a time. Only the designated current occupant can record confirm or cancel once. A response is an intent. Before changing a board, recheck game, seat, connection identity and revision, expiry, conflicts and action permissions in the authoritative transaction. Use the event ID as a receipt. A strategic Break must preserve earned points. A Challenge follows its own validity process. Close outstanding events on game change and invalidate old hints. Never reuse event IDs. Review identifier exposure before adoption.
+
+**Frankie’s frontend** — Listen to the individual event while queued. Show “A Score to Settle?” with “Use Break for a strategic move. Use Challenge if you think this connection is invalid.” Only the designated player gets controls. Spectators see a waiting message. On response, closure, expiry, lost access or room change, detach that listener and dismiss only its matching dialog. Advance the queue without clearing unrelated reactions or drafts. Ignore late callbacks from previous rooms. Show success only after the authoritative result. Test with four separate browser sessions, including a reconnect after resolution.
+
+The integration test reads the final event separately as each member. It does not measure live listener latency or render dialogs. The fixture provides no production event producer or game mutation trigger.
