@@ -10393,15 +10393,13 @@ function renderRemoteBonusLive(live) {
     if (selected) selectedLabels.push(String(choice));
     choices.appendChild(item);
   });
-  put('bonusLiveHint', live.hintUsed ? `Hint: ${String(live.hintText || 'Assist used')}` : '');
+  put('bonusLiveHint', live.hintUsed ? 'Assist used' : '');
   const displaySelection = selectedLabels.length ? selectedLabels.join(', ') : selectedValues.join(', ');
   put('bonusLiveSelection', displaySelection ? `Selected answer: ${displaySelection}` : '');
   const hintImg = document.getElementById('bonusLiveHintImage');
   if (hintImg) {
-    const url = live.hintUsed ? String(live.hintImage || '') : '';
-    const allowed = bonusSpectatorImageAllowed(url);
-    hintImg.hidden = !allowed;
-    if (allowed) hintImg.src = url; else hintImg.removeAttribute('src');
+    hintImg.hidden = true;
+    hintImg.removeAttribute('src');
   }
   put('bonusLiveResult', live.phase === 'answered' ? `${live.correct ? 'CORRECT' : 'INCORRECT'} · ${Number(live.scoreChange)>=0?'+':''}${Number(live.scoreChange)||0} points · Correct answer: ${String(live.correctAnswer||'')}` : '');
   const explanation = document.getElementById('bonusLiveExplanation');
@@ -10449,11 +10447,16 @@ function renderRemoteBonusLive(live) {
     }
   }
 }
+// Strip old client fields as well as any newly supplied hint content.
+function publicBonusFields(value) {
+  const {hintText, hintImage, ...shared} = value || {};
+  return shared;
+}
 function publishBonusLive(change) {
   if (!remoteRoomRef || remotePlayerIndex !== currentPlayerIndex || remoteBonusCommitPending) return Promise.resolve(false);
   const room = remoteRoomRef;
   const seat = remotePlayerIndex;
-  const patch = {...change};
+  const patch = publicBonusFields(change);
   const epoch = liveBonusRoundEpoch;
   // Queue each step, so a slow Firebase response cannot make an earlier
   // selection overwrite a newer hint, question, or result.
@@ -10461,7 +10464,7 @@ function publishBonusLive(change) {
     if (epoch !== liveBonusRoundEpoch || remoteRoomRef !== room || remoteBonusCommitPending) return false;
     const result = await room.child('state').transaction(current => {
       if (!current || current.currentPlayerIndex !== seat) return;
-      const existing = current.bonusLive || {};
+      const existing = publicBonusFields(current.bonusLive);
       if (existing.seat !== undefined && existing.seat !== seat && !['closed','answered'].includes(existing.phase)) return;
       if (existing.phase === 'answered' && patch.phase !== 'choosing') return;
       return {...current, bonusLive: {...((patch.phase === 'choosing' && existing.seat !== seat) ? {} : existing),...patch,seat,
@@ -10502,7 +10505,7 @@ function closeBonusLiveForOwner() {
       if (roundId && live.roundId && live.roundId !== roundId) return;
       if (live.phase === 'closed') return;
       if (Number(current.currentPlayerIndex) !== seat && live.phase !== 'answered') return;
-      return {...current, bonusLive:{...live, phase:'closed', updatedAt:firebase.database.ServerValue.TIMESTAMP}};
+      return {...current, bonusLive:{...publicBonusFields(live), phase:'closed', updatedAt:firebase.database.ServerValue.TIMESTAMP}};
     }, undefined, false);
     return !!outcome.committed;
   }).catch(err => { console.error('Bonus spectator close failed', err); return false; });
@@ -10921,7 +10924,7 @@ async function startBonusCategory(category) {
     renderBonusQuestion(item);
     publishBonusLive({phase:'question',category:item.category||category,points:Number(item.points)||0,
       question:String(item.question||''),choices:Array.isArray(item.choices)?item.choices.map(String):[],
-      image:bonusAssetUrl(item.image),selection:'',hintUsed:false,hintText:'',correctAnswer:'',reactionImage:''});
+      image:bonusAssetUrl(item.image),selection:'',hintUsed:false,correctAnswer:'',reactionImage:''});
   } catch (error) {
     console.error("Bonus question reservation failed", error);
     bonusSubtitle.textContent = "Could not save the question selection. Please try again.";
@@ -10979,7 +10982,7 @@ async function useBonusHint(event) {
     dialog.scrollTop = scrollPosition;
   }
   // Only send the hint state to spectators after local controls are updated.
-  publishBonusLive({phase:'question',hintUsed:true,hintText:String(hint.text||''),hintImage:bonusAssetUrl(hint.image)});
+  publishBonusLive({phase:'question',hintUsed:true});
 }
 
 function selectedBonusAnswer(item) {
