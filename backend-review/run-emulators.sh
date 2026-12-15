@@ -41,4 +41,7 @@ exports.cageRecovery=onCall({region:'us-central1'},async request=>{
 });
 JS
 npm install --prefix functions --no-fund --no-audit --ignore-scripts
-npx --yes firebase-tools@14.22.0 emulators:exec --project demo-cage --only auth,database,functions 'node --test integration.cjs'
+mkdir cli
+echo '{"private":true,"dependencies":{"firebase-tools":"14.22.0"},"overrides":{"netmask":"2.0.2"}}' > cli/package.json
+npm install --prefix cli --no-fund --no-audit --ignore-scripts
+cli/node_modules/.bin/firebase emulators:exec --project demo-cage --only auth,database,functions 'node --test integration.cjs'
