@@ -158,3 +158,7 @@ test('audit aliases resolve without changing saved spelling and inconclusive cre
  assert.ok(w.ccRefereeCreditNeedsReview('Ghost Rider: Spirit of Vengeance','Michael Pennington'));
  assert.equal(w.ccRefereeCreditNeedsReview('The Iron Lady','Michael Pennington'),null);
 });
+
+// Also exercise the staged backend contract in the existing Node CI job.
+require('../backend-review/recovery.test.cjs');
+require('../backend-review/stability.test.cjs');
