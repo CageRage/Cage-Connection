@@ -14712,7 +14712,7 @@ async function confirmCageSkip(){
  </div>
 </div>
 <script id="cageQuotePhotoRotation">
-/* Customize these two lists. Quote/photo selections are independent.
+/* Edit images/cage-quotes/cage-quotes.txt for live quotes. Inline quotes are an offline fallback. Quote/photo selections are independent.
    Photos go in your GitHub repository at images/cage-quotes/. */
 (() => {
   const quotes = [
@@ -14866,7 +14866,26 @@ async function confirmCageSkip(){
   window.dispatchEvent(new Event('resize'));
   }
   window.rotateCageQuotePhoto = rotateCageQuotePhoto;
-  rotateCageQuotePhoto();
+  // Load the editable quote list before the first rotation. Keep the original
+  // list as an offline fallback; do not consume a second shuffle entry.
+  const quoteListUrl = window.location.protocol === 'file:'
+    ? 'https://cagerage.github.io/Cage-Connection/images/cage-quotes/cage-quotes.txt'
+    : 'images/cage-quotes/cage-quotes.txt';
+  let quoteListReady = false;
+  window.rotateCageQuotePhoto = () => {
+    if (quoteListReady) rotateCageQuotePhoto();
+  };
+  Promise.resolve().then(async () => {
+    const response = await fetch(quoteListUrl, {cache:'no-store', signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error('Quote list unavailable');
+    const body = await response.text();
+    if (/^\s*<(?:!doctype|html)\b/i.test(body)) throw new Error('Unexpected HTML');
+    const entries = body.replace(/^\uFEFF/, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (entries.length) quotes.splice(0, quotes.length, ...new Set(entries));
+  }).catch(() => {}).finally(() => {
+    quoteListReady = true;
+    rotateCageQuotePhoto();
+  });
 })();
 </script>
 
