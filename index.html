@@ -5036,6 +5036,10 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCW9X7o1xr-hmB1Xf1vp6J77BP8FZDaanM",authDoma
             linkBtn.type = "button";
             linkBtn.className = "phone-list-link";
             linkBtn.textContent = `Connected to ${other.name}${detail ? ` — ${detail}` : ""}`;
+            if (ccSequelMatch(node.name, other.name, connection)) {
+              linkBtn.textContent += " · Tsk, tsk! Sequel match";
+              linkBtn.title = "Questionable etiquette: sequel matches are allowed.";
+            }
 
             linkBtn.addEventListener("click", e => {
               e.stopPropagation();
@@ -12495,6 +12499,24 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
     dialog.showModal();
   });
 }
+    // Exact film relationships avoid treating unrelated titles as sequels.
+    const ccSequelFamilies = [
+      ["The Croods", "The Croods: A New Age"],
+      ["Ghost Rider", "Ghost Rider: Spirit of Vengeance"],
+      ["National Treasure", "National Treasure: Book of Secrets"],
+      ["Spider-Man: Into the Spider-Verse", "Spider-Man: Across the Spider-Verse", "Spider-Man: Beyond the Spider-Verse"],
+      ["Lord of War", "Lords of War"]
+    ];
+    function ccSequelMatch(first, second, connection) {
+      if (connection?.type !== "shared" || !String(connection.sharedActor || "").trim()) return false;
+      const normalize = title => String(title || "").trim().toLowerCase();
+      const a = normalize(first), b = normalize(second);
+      return a !== b && ccSequelFamilies.some(family => {
+        const titles = family.map(normalize);
+        return titles.includes(a) && titles.includes(b);
+      });
+    }
+
     function ccRepeatedNonCageBridges() {
       const normProduction = value => String(value||"").normalize("NFKD")
         .replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -12556,14 +12578,15 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
         const copies = aliases.get(c.id) || [];
         // Keep the original route visible if either endpoint has no room for a copy.
         const routes = copies.length === 2 ? copies : [null, ...copies];
-        for (const alias of routes) drawConnectionRoute(c, alias, measured, etiquetteDuplicates.has(c.id));
+        const sequelMatch = ccSequelMatch(c.a.name, c.b.name, c);
+        for (const alias of routes) drawConnectionRoute(c, alias, measured, etiquetteDuplicates.has(c.id), sequelMatch);
       }
 
       applyFocusStyles();
       updateScoreDisplay();
     }
 
-    function drawConnectionRoute(c, alias, measured, repeatedBridge) {
+    function drawConnectionRoute(c, alias, measured, repeatedBridge, sequelMatch) {
       if (alias) ccRenderMovieAlias(alias,c);
       const a = alias?.replaceStart ? alias.tile : measured.get(c.a.id);
       const b = alias && !alias.replaceStart ? alias.tile : measured.get(c.b.id);
@@ -12586,8 +12609,13 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       line.setAttribute("y1", y1);
       line.setAttribute("x2", x2);
       line.setAttribute("y2", y2);
-      line.setAttribute("class", "connection-line"+(repeatedBridge?" cc-etiquette-repeat":""));
-      if (repeatedBridge) line.setAttribute("aria-label", "Questionable Etiquette: repeated "+c.bridgeTitle+" bridge production");
+      line.setAttribute("class", "connection-line"+(repeatedBridge||sequelMatch?" cc-etiquette-repeat":""));
+      if (sequelMatch) {
+        line.setAttribute("aria-label", "Tsk, tsk! Sequel match. Allowed under the rules.");
+        const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        tooltip.textContent = "Tsk, tsk! Sequel match. Allowed under the rules.";
+        line.appendChild(tooltip);
+      } else if (repeatedBridge) line.setAttribute("aria-label", "Questionable Etiquette: repeated "+c.bridgeTitle+" bridge production");
       line.dataset.boardConnectionId = c.id;
       svg.appendChild(line);
 
@@ -12635,7 +12663,7 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       bg.setAttribute("width", labelWidth);
       bg.setAttribute("height", labelHeight);
       bg.setAttribute("rx", 3);
-      bg.setAttribute("class", "connection-label-bg"+(repeatedBridge?" cc-etiquette-repeat":""));
+      bg.setAttribute("class", "connection-label-bg"+(repeatedBridge||sequelMatch?" cc-etiquette-repeat":""));
 
       const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
       title.setAttribute("class", "connection-title");
@@ -15837,7 +15865,7 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=verified-victory-4" defer></script>
+<script src="board-qc.js?v=sequel-etiquette-1" defer></script>
 <script src="board-qc-online.js?v=room-evidence-3" defer></script>
 <script src="board-referee-trial.js?v=verified-victory-5" defer></script>
 
