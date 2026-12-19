@@ -12,7 +12,37 @@
   label.style.cssText="font:600 14px/1.35 Arial,sans-serif;color:#f5cb74;margin:7px auto 0;text-align:center;white-space:pre-line;max-width:175px;letter-spacing:normal;text-transform:none";
   label.setAttribute("role","status");
   label.textContent="The Cage Gauntlet · Loading…";
-  document.querySelector(".brand-stack")?.append(label);
+  const brand=document.querySelector(".brand-stack");
+  brand?.append(label);
+  const modePicker=document.createElement("button");
+  modePicker.type="button";
+  modePicker.textContent="Game modes";
+  modePicker.style.cssText="display:block;margin:7px auto;padding:6px 10px;border:1px solid #a17a37;border-radius:5px;background:#201912;color:#f5cb74;font:600 15px Arial,sans-serif";
+  modePicker.onclick=()=>location.href="/game-mode-preview.html";
+  brand?.append(modePicker);
+  const orderButton=modePicker.cloneNode(false);
+  orderButton.textContent="Assigned order";
+  orderButton.hidden=true;
+  brand?.append(orderButton);
+  const orderDialog=document.createElement("dialog");
+  orderDialog.style.cssText="width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#251a11;color:#fff3df;border:1px solid #a17a37;border-radius:12px;padding:20px;font:20px/1.4 Arial,sans-serif";
+  orderDialog.setAttribute("aria-label","Assigned movie order");
+  const heading=document.createElement("h2");
+  heading.textContent="Assigned movie order";
+  heading.style.cssText="font:700 24px Georgia,serif;color:#f5cb74";
+  const list=document.createElement("ol");
+  const close=document.createElement("button");
+  close.textContent="Close";
+  close.type="button";
+  close.style.cssText=modePicker.style.cssText;
+  close.onclick=()=>orderDialog.close();
+  orderDialog.append(heading,list,close);
+  document.body.append(orderDialog);
+  orderButton.onclick=()=>{
+    if(!game)return;
+    list.replaceChildren(...game.movieIds.map(name=>{const li=document.createElement("li");li.textContent=name;return li;}));
+    orderDialog.showModal();
+  };
   for(const selector of ['button[onclick="openMoviePicker()"]','#onlineButton','#ccExitGameButton','#mainChallengeButton','button[onclick="startRemoveMovie()"]','button[onclick="resetBoard()"]']){
     const button=document.querySelector(selector);
     if(button)button.style.setProperty('display','none','important');
@@ -38,10 +68,10 @@
   function progress(){
     if(!game)return true;
     const result=structure();
-    const title="The Cage Gauntlet · "+difficulty[0].toUpperCase()+difficulty.slice(1);
     label.textContent="The Cage Gauntlet\n"+difficulty[0].toUpperCase()+difficulty.slice(1)+" · "+result.connections+"/"+result.target;
     if(result.complete)label.textContent+=" · Complete chain; verify cast credits";
-    if(game.difficulty!=="classic")label.title="Required order: "+game.movieIds.join(" → ");
+    orderButton.hidden=game.difficulty==="classic";
+    if(orderButton.hidden)orderButton.style.display="none";else orderButton.style.display="block";
     return true;
   }
   window.ccGauntletProgress=progress;
