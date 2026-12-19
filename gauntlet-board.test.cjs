@@ -1,0 +1,16 @@
+const assert=require("node:assert/strict");
+const {assessGauntlet}=require("./gauntlet-board");
+const movieIds=Array.from({length:10},(_,i)=>"m"+i),nodes=movieIds.map(id=>({id}));
+const game=difficulty=>({version:1,mode:"gauntlet",format:"shared",difficulty,movieIds});
+const chain=movieIds.slice(1).map((b,i)=>({aId:movieIds[i],bId:b}));
+assert.equal(assessGauntlet(game("classic"),{nodes,connections:chain}).complete,true);
+assert.equal(assessGauntlet(game("advanced"),{nodes,connections:chain}).complete,true);
+assert.equal(assessGauntlet(game("expert"),{nodes,connections:chain}).complete,false);
+const loop=[...chain,{aId:"m9",bId:"m0"}];
+assert.equal(assessGauntlet(game("expert"),{nodes,connections:loop}).complete,true);
+assert.equal(assessGauntlet(game("classic"),{nodes,connections:loop}).valid,false);
+assert.equal(assessGauntlet(game("advanced"),{nodes,connections:[{aId:"m0",bId:"m3"}]}).valid,false);
+assert.equal(assessGauntlet(game("classic"),{nodes:nodes.slice(1),connections:[]}).valid,false);
+assert.equal(assessGauntlet(game("classic"),{nodes,connections:[...chain.slice(0,2),{aId:"m2",bId:"m0"}]}).valid,false);
+assert.equal(assessGauntlet(game("classic"),{nodes,connections:[]}).valid,true);
+console.log("Nine Gauntlet board checks passed.");
