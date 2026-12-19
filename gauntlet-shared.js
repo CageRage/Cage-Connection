@@ -1,12 +1,12 @@
 /* Development-only shared-board authority. No production game or Firebase writes. */
 "use strict";
 
-const {randomBytes, randomUUID}=require('node:crypto');
+const {randomBytes, randomUUID,createHash,timingSafeEqual}=require('node:crypto');
+const {createMemoryRoomStore}=require('./gauntlet-room-store');
 const {assessGauntlet}=require('./gauntlet-board');
 const {generateGauntlet}=require('./gauntlet-generator');
 
-function createSharedGauntlet({movies,edges,publicCredits=[]}) {
-  const rooms=new Map();
+function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryRoomStore()}) {
   const clean=value=>String(value||'').trim().slice(0,150);
   const norm=value=>clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const proofSource=new Map(publicCredits.map(credit=>[JSON.stringify([credit.productionId,norm(credit.actor)]),credit.source]));
@@ -28,32 +28,88 @@ function createSharedGauntlet({movies,edges,publicCredits=[]}) {
     return [];
   }
   const fail=(status,message)=>{const error=new Error(message);error.status=status;throw error;};
-  const publicState=room=>({code:room.code,game:room.game,board:room.board,players:room.players.map(({name,score})=>({name,score})),turn:room.turn,revision:room.revision});
+  const publicState=room=>({code:room.code,game:structuredClone(room.game),board:structuredClone(room.board),players:room.players.map(({name,score})=>({name,score})),turn:room.turn,revision:room.revision});
+  const digest=value=>createHash('sha256').update(value).digest('hex');
+  const validToken=token=>typeof token==='string'&&/^[a-f0-9]{48,64}$/.test(token);
+  function tokenFor(provided){
+    if(provided==null)return randomBytes(32).toString('hex');
+    if(!validToken(provided))fail(400,'Invalid player recovery code.');
+    return provided;
+  }
   function seatFor(room,token){
-    const seat=room.players.findIndex(player=>player.token===token);
-    if(seat<0)fail(403,'This test game requires your own player session.');
+    if(!validToken(token))fail(403,'This game requires your own player recovery code.');
+    const hash=Buffer.from(digest(token),'hex');
+    const seat=room.players.findIndex(player=>{
+      const stored=Buffer.from(player.tokenHash||'','hex');
+      return stored.length===hash.length&&timingSafeEqual(stored,hash);
+    });
+    if(seat<0)fail(403,'This game requires your own player recovery code.');
     return seat;
   }
-  function findRoom(code){const room=rooms.get(clean(code).toUpperCase());if(!room)fail(404,'Shared test game was not found.');return room;}
-  function player(name){return {name:clean(name).slice(0,24)||'Player',score:0,token:randomBytes(24).toString('hex')};}
-  function create(difficulty,name){
-    const game=generateGauntlet({movies,edges,difficulty,maxAttempts:500000});
-    let code;
-    do{code=randomBytes(4).toString('hex').slice(0,6).toUpperCase();}while(rooms.has(code));
-    const host=player(name);
-    const room={code,game,board:{nodes:game.movieIds.map((name,i)=>({id:randomUUID(),name,x:100+(i%5)*180,y:100+Math.floor(i/5)*180})),connections:[]},players:[host],turn:0,revision:0};
-    rooms.set(code,room);
-    return {state:publicState(room),token:host.token,seat:0};
+  async function findRoom(code){
+    code=clean(code).toUpperCase();
+    if(!/^[A-F0-9]{6}$/.test(code))fail(404,'Shared game was not found.');
+    const saved=await store.load(code);
+    if(!saved)fail(404,'Shared game was not found.');
+    return saved;
   }
-  function join(code,name){
-    const room=findRoom(code);
-    if(room.players.length>=2)fail(409,'Both seats in this shared test game are occupied.');
-    const guest=player(name);room.players.push(guest);room.revision++;
-    return {state:publicState(room),token:guest.token,seat:1};
+  function player(name,token){return {name:clean(name).slice(0,24)||'Player',score:0,tokenHash:digest(token)};}
+  async function create(difficulty,name,providedToken){
+    for(let attempt=0;attempt<8;attempt++){
+      const token=tokenFor(providedToken),code=digest(token).slice(0,6).toUpperCase(),host=player(name,token);
+      const previous=await store.load(code);
+      if(previous){
+        if(previous.room.players[0]?.tokenHash===host.tokenHash){if(previous.room.game.difficulty!==difficulty)fail(409,'This recovery code already belongs to a different game.');return {state:publicState(previous.room),token,seat:0};}
+        if(providedToken!=null)fail(409,'Room code collision. Start again with a new recovery code.');
+        continue;
+      }
+      const game=generateGauntlet({movies,edges,difficulty,maxAttempts:500000});
+      const now=Date.now();
+      const room={schemaVersion:1,code,game,board:{nodes:game.movieIds.map((name,i)=>({id:randomUUID(),name,x:100+(i%5)*180,y:100+Math.floor(i/5)*180})),connections:[]},players:[host],turn:0,revision:0,createdAt:now,updatedAt:now,lastActions:{}};
+      if(await store.create(room))return {state:publicState(room),token,seat:0};
+      const prior=await store.load(code);
+      if(prior&&prior.room.players[0]?.tokenHash===host.tokenHash){
+        if(prior.room.game.difficulty!==difficulty)fail(409,'This recovery code already belongs to a different game.');
+        return {state:publicState(prior.room),token,seat:0};
+      }
+      if(providedToken!=null)fail(409,'Room code collision. Start again with a new recovery code.');
+    }
+    fail(503,'Could not allocate a room code. Try again.');
   }
-  function get(code,token){const room=findRoom(code);return {state:publicState(room),seat:seatFor(room,token)};}
-  function checkTurn(room,token,revision){
-    const seat=seatFor(room,token);
+  async function join(code,name,providedToken){
+    const saved=await findRoom(code),room=saved.room,token=tokenFor(providedToken),guest=player(name,token);
+    const existing=room.players.findIndex(player=>player.tokenHash===guest.tokenHash);
+    if(existing>=0)return {state:publicState(room),token,seat:existing};
+    if(room.players.length>=2)fail(409,'Both seats in this shared game are occupied.');
+    room.players.push(guest);room.revision++;room.updatedAt=Date.now();
+    if(!await store.save(room,saved.generation)){
+      const fresh=await findRoom(code),seat=fresh.room.players.findIndex(player=>player.tokenHash===guest.tokenHash);
+      if(seat>=0)return {state:publicState(fresh.room),token,seat};
+      fail(409,'The room changed while you were joining. Please try again.');
+    }
+    return {state:publicState(room),token,seat:1};
+  }
+  async function get(code,token){const {room}=await findRoom(code);return {state:publicState(room),seat:seatFor(room,token)};}
+  async function mutate(code,token,input,kind,apply){
+    const saved=await findRoom(code),room=saved.room,seat=seatFor(room,token);
+    const requestId=typeof input.requestId==='string'&&/^[a-f0-9-]{16,64}$/i.test(input.requestId)?input.requestId:null;
+    const requestHash=digest(JSON.stringify([kind,input.revision,input.aId,input.bId,input.type,input.sharedActor,input.bridgeTitle,input.leftActor,input.rightActor,input.connectionId,input.wrong]));
+    const last=room.lastActions?.[seat];
+    if(requestId&&last?.id===requestId){
+      if(last.hash!==requestHash)fail(409,'A request identifier cannot be reused for a different action.');
+      return {state:publicState(room),seat};
+    }
+    apply(room,seat);
+    room.updatedAt=Date.now();
+    if(requestId){room.lastActions??={};room.lastActions[seat]={id:requestId,hash:requestHash};}
+    if(!await store.save(room,saved.generation)){
+      const fresh=await findRoom(code),last=fresh.room.lastActions?.[seat];
+      if(requestId&&last?.id===requestId&&last.hash===requestHash)return {state:publicState(fresh.room),seat};
+      fail(409,'The board or turn changed. Refresh and try again.');
+    }
+    return {state:publicState(room),seat};
+  }
+  function checkTurn(room,seat,revision){
     if(room.players.length<2)fail(409,'Wait for the second player to join.');
     if(room.revision!==revision||room.turn!==seat)fail(409,'The board or turn changed. Refresh and try on your turn.');
     return seat;
@@ -63,8 +119,8 @@ function createSharedGauntlet({movies,edges,publicCredits=[]}) {
     if(connection.type==='shared')return [[a,connection.sharedActor],[b,connection.sharedActor]];
     return [[a,connection.leftActor],[connection.bridgeTitle,connection.leftActor],[connection.bridgeTitle,connection.rightActor],[b,connection.rightActor]];
   }
-  function play(code,token,input){
-    const room=findRoom(code),seat=checkTurn(room,token,input.revision);
+  function play(code,token,input){return mutate(code,token,input,'play',(room,seat)=>{
+    checkTurn(room,seat,input.revision);
     const nodes=new Map(room.board.nodes.map(node=>[node.id,node.name]));
     const aId=clean(input.aId),bId=clean(input.bId),type=input.type;
     if(!nodes.has(aId)||!nodes.has(bId)||aId===bId||!['shared','bridge'].includes(type))fail(400,'Choose two assigned movies and a connection type.');
@@ -87,11 +143,9 @@ function createSharedGauntlet({movies,edges,publicCredits=[]}) {
     // scoring policy and additional bonuses remain game-design decisions.
     room.board.connections=proposed;room.players[seat].score+=type==='shared'?1:2;
     room.turn=1-seat;room.revision++;
-    return {state:publicState(room),seat};
-  }
-  function skip(code,token,input){const room=findRoom(code),seat=checkTurn(room,token,input.revision);room.turn=1-seat;room.revision++;return {state:publicState(room),seat};}
-  function remove(code,token,input){
-    const room=findRoom(code),seat=seatFor(room,token);
+  });}
+  function skip(code,token,input){return mutate(code,token,input,'skip',(room,seat)=>{checkTurn(room,seat,input.revision);room.turn=1-seat;room.revision++;});}
+  function remove(code,token,input){return mutate(code,token,input,'remove',(room,seat)=>{
     if(room.revision!==input.revision)fail(409,'The board changed. Try again.');
     const link=room.board.connections.find(item=>item.id===input.connectionId);
     if(!link)fail(404,'The connection no longer exists.');
@@ -99,8 +153,7 @@ function createSharedGauntlet({movies,edges,publicCredits=[]}) {
     room.board.connections=room.board.connections.filter(item=>item.id!==link.id);
     if(input.wrong===true)room.players[seat].score-=3;
     room.revision++;
-    return {state:publicState(room),seat};
-  }
+  });}
   return {create,join,get,play,skip,remove,proofFor};
 }
 
