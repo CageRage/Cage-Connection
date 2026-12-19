@@ -28,25 +28,16 @@
     return {status:verified?'confirmed':'inconclusive',credits};
   }
 
-  async function checkBeforeSave(board,link,published,documented,lookUp) {
-    const verdict = inspectConnection(board,link,published,documented);
-    if (verdict.status === 'incorrect') return verdict.reason;
-    if (verdict.status === 'confirmed') return '';
-    const checks = await Promise.all(verdict.credits.map(async credit => {
-      try {
-        return published?.(credit.title,credit.actor,credit.year,credit.type) ||
-          await lookUp?.(credit);
-      } catch {
-        return null;
-      }
-    }));
-    const missing = verdict.credits.filter((_,index) => !checks[index])
-      .map(credit => credit.actor+' in '+credit.title);
-    return missing.length ? 'Connection not saved. Could not verify '+[...new Set(missing)].join('; ')+'.' : '';
+  function checkBeforeSave(board,link,published,documented,documentedCredit) {
+    const verdict = inspectConnection(board,link,published,documented,documentedCredit);
+    return verdict.status === 'incorrect' ? verdict.reason : '';
   }
 
   function createObserver({check, notify, defer, research, record}) {
-    let researchQueue = Promise.resolve();
+    // A small fixed pool lets the referee backfill long boards without delaying every
+    // new connection behind a single slow source lookup.
+    const researchQueues = Array.from({length:3},()=>Promise.resolve());
+    let nextResearchQueue = 0;
     let scope, current = new Map(), generation = 0;
     const signature = link => JSON.stringify([link.id,link.aId,link.bId,link.editVersion??0,link.type,link.bridgeTitle,link.bridgeYear,link.bridgeMediaType,link.bridgeProductionId,link.sharedActor,link.leftActor,link.rightActor]);
 
@@ -70,7 +61,8 @@
           const verdict = check(board,link);
           if (verdict.status === 'incorrect') notify(board,link,verdict);
           if (verdict.status !== 'inconclusive' || !research) return;
-          researchQueue = researchQueue.then(async () => {
+          const queueIndex = nextResearchQueue++ % researchQueues.length;
+          researchQueues[queueIndex] = researchQueues[queueIndex].then(async () => {
             if (!isCurrent()) return;
             const results = await research(verdict.credits,isCurrent,nextScope,link);
             if (isCurrent()) record?.(nextScope,link,results);
@@ -184,7 +176,7 @@
         const notice = document.createElement('p');
         notice.setAttribute('role','status');
         notice.className = 'cc-referee-warning';
-        notice.textContent = 'Referee trial: '+name(link.aId)+' to '+name(link.bId)+'. '+verdict.reason;
+        notice.textContent = 'Automatic referee: '+name(link.aId)+' to '+name(link.bId)+'. '+verdict.reason;
         if (verdict.source) {
           const source = document.createElement('a');
           source.href = verdict.source;
@@ -201,8 +193,7 @@
     window.ccRefereeObserveBoard = observeBoard;
     // Research runs after save, not in the player's path. Only proven rule failures block.
     window.ccRefereeCheckBeforeSave = async (a,b,draft) => {
-      const verdict = inspectConnection({nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding,window.ccDocumentedCreditFinding);
-      return verdict.status==='incorrect' ? verdict.reason : '';
+      return checkBeforeSave({nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding,window.ccDocumentedCreditFinding);
     };
     observeBoard();
   }
