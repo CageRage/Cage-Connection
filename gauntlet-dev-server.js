@@ -20,14 +20,16 @@ function createServer(data,root=__dirname){
     if(url.pathname.startsWith("/gauntlet/shared/")){
       try{
         const action=url.pathname.slice("/gauntlet/shared/".length);
-        const token=String(request.headers.authorization||"").replace(/^Bearer /,"");
+        let token=String(request.headers.authorization||"").replace(/^Bearer /,"");
         if(action==="state"&&request.method==="GET"){json(response,200,shared.get(url.searchParams.get("code"),token));return;}
         if(request.method!=="POST"){json(response,405,{error:"Method unavailable."});return;}
         let body="";for await(const chunk of request){body+=chunk;if(body.length>8192){json(response,413,{error:"Request too large."});return;}}
         const input=JSON.parse(body||"{}");
+        if(typeof input.sessionToken==="string")token=input.sessionToken;
         let result;
         if(action==="create"){if(!Object.hasOwn(rules.gauntlet,input.difficulty))throw Object.assign(Error("Choose a difficulty."),{status:400});result=shared.create(input.difficulty,input.name);}
         else if(action==="join")result=shared.join(input.code,input.name);
+        else if(action==="state")result=shared.get(input.code,token);
         else if(action==="play")result=shared.play(input.code,token,input);
         else if(action==="skip")result=shared.skip(input.code,token,input);
         else if(action==="remove")result=shared.remove(input.code,token,input);
