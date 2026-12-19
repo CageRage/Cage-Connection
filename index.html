@@ -10044,6 +10044,7 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
   // The new connection now exists, so calculate how many movies it
   // newly brought onto the main continuous line.
   const newConnection = connections[connections.length - 1];
+  if(window.ccGauntletStoreProof)await window.ccGauntletStoreProof(newConnection);
   const chainMergeBonus = calculateDynamicChainMergeBonus(chainMergeBaseline, first.id);
 
   if (chainMergeBonus > 0) {
