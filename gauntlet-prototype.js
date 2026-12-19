@@ -6,13 +6,20 @@
   window.ccGauntletActive=true;
   document.body.classList.add('cc-gauntlet-prototype');
   const compactStyle=document.createElement('style');
-  compactStyle.textContent=`@media(max-width:600px){
+  compactStyle.textContent=`
+  body.cc-gauntlet-prototype #toolbar .toolbar-title-row{height:auto!important;min-height:0!important;align-items:flex-start!important;padding-top:4px!important}
+  body.cc-gauntlet-prototype #toolbar .brand-lockup{align-items:flex-start!important}
+  body.cc-gauntlet-prototype #toolbar .brand-stack{justify-content:flex-start!important;gap:3px!important}
+  body.cc-gauntlet-prototype #toolbar .brand-wordmark{margin:0!important;transform:none!important;line-height:1.02!important}
+  body.cc-gauntlet-prototype .cc-gauntlet-name{display:block;color:#f5cb74;font:700 24px/1.1 Georgia,serif;text-align:center;letter-spacing:.06em}
+  @media(max-width:600px){
    body.cc-gauntlet-prototype #toolbar .toolbar-title-row{width:100%!important;min-height:0!important;height:auto!important;border:0!important;padding:4px 0!important}
    body.cc-gauntlet-prototype #toolbar .brand-lockup{width:100%!important;justify-content:center!important;padding:0!important}
    body.cc-gauntlet-prototype #toolbar .brand-stack{display:grid!important;grid-template-columns:1fr 1fr!important;width:100%!important;max-width:none!important;gap:4px 8px!important;align-items:center!important}
-   body.cc-gauntlet-prototype #toolbar .brand-wordmark{grid-column:1;grid-row:1;text-align:center!important;font-size:18px!important}
+   body.cc-gauntlet-prototype #toolbar .brand-wordmark{grid-column:1/-1;grid-row:2;text-align:center!important;font-size:18px!important}
    body.cc-gauntlet-prototype #toolbar .brand-tagline{display:none!important}
-   body.cc-gauntlet-prototype .cc-gauntlet-label{grid-column:2;grid-row:1;margin:0!important;font-size:16px!important;max-width:none!important}
+   body.cc-gauntlet-prototype .cc-gauntlet-name{grid-column:1/-1;grid-row:1;font-size:22px!important}
+   body.cc-gauntlet-prototype .cc-gauntlet-label{grid-column:1/-1;grid-row:3;margin:0!important;font-size:16px!important;max-width:none!important}
    body.cc-gauntlet-prototype .cc-gauntlet-nav{margin:0!important;min-height:38px!important;font-size:15px!important}
    body.cc-gauntlet-prototype #toolbar .toolbar-actions-row{width:100%!important;height:auto!important;min-height:0!important;padding:0!important}
    body.cc-gauntlet-prototype #toolbar .top-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:4px!important;height:auto!important;min-height:0!important}
@@ -37,8 +44,12 @@
   label.style.cssText="font:600 14px/1.35 Arial,sans-serif;color:#f5cb74;margin:7px auto 0;text-align:center;white-space:pre-line;max-width:175px;letter-spacing:normal;text-transform:none";
   label.className='cc-gauntlet-label';
   label.setAttribute("role","status");
-  label.textContent="The Cage Gauntlet · Loading…";
+  label.textContent="Loading…";
   const brand=document.querySelector(".brand-stack");
+  const modeName=document.createElement("span");
+  modeName.className="cc-gauntlet-name";
+  modeName.textContent="Caged In";
+  brand?.prepend(modeName);
   brand?.append(label);
   const modePicker=document.createElement("button");
   modePicker.type="button";
@@ -142,7 +153,7 @@
   function progress(){
     if(!game)return true;
     const result=structure();
-    label.textContent="The Cage Gauntlet\n"+difficulty[0].toUpperCase()+difficulty.slice(1)+" · "+result.connections+"/"+result.target;
+    label.textContent=difficulty[0].toUpperCase()+difficulty.slice(1)+"\n"+result.connections+"/"+result.target;
     if(sharedState)label.textContent+='\nRoom '+sharedCode+' · '+(sharedState.players.length<2?'Waiting for player 2':sharedState.players[sharedState.turn]?.name+"'s turn");
     if(result.complete)label.textContent+=" · Complete chain; verify cast credits";
     orderButton.hidden=game.difficulty==="classic";
