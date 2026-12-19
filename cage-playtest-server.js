@@ -5,14 +5,14 @@ const {createServer}=require('./gauntlet-dev-server');
 const {buildGauntletEdges}=require('./gauntlet-evidence');
 const {createChallengeDeck}=require('./challenge-deck-session');
 
-function createPlaytestServer(data,publicRoot,accessCode){
+function createPlaytestServer(data,publicRoot,accessCode,{store}={}){
   if(typeof accessCode!=='string'||accessCode.length<20)throw Error('Private playtest access code is required.');
   const expected=crypto.createHmac('sha256',accessCode).update('cage-playtest-v1').digest('hex');
   const same=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&crypto.timingSafeEqual(x,y);};
   const cookieName='cage_private_playtest';
   const edges=Array.isArray(data.verifiedEdges)?data.verifiedEdges:buildGauntletEdges(data);
   const deck=createChallengeDeck({movies:data.movies,edges,publicCredits:data.publicCredits||data.credits||[],releaseYears:data.releaseYears||{},secret:crypto.createHmac('sha256',accessCode).update('challenge-deck-session-v1').digest('hex')});
-  const inner=createServer(data,publicRoot).listeners('request')[0];
+  const inner=createServer(data,publicRoot,{store}).listeners('request')[0];
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function nextPath(value){try{const u=new URL(String(value||''),'https://playtest.invalid');if(u.origin==='https://playtest.invalid'&&['/','/game-mode-preview.html','/challenge-deck.html','/caged-in-rules.html'].includes(u.pathname))return u.pathname+u.search;}catch{}return '/game-mode-preview.html';}
   function json(response,status,value){response.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});response.end(JSON.stringify(value));}
@@ -46,6 +46,12 @@ function createPlaytestServer(data,publicRoot,accessCode){
     }catch(error){const status=error.status||(error instanceof SyntaxError?400:503);json(response,status,{error:error.status?error.message:status===400?'Invalid playtest request.':'Playtest unavailable. Try again.'});}
   });
 }
-if(require.main===module){const data=JSON.parse(fs.readFileSync(path.join(__dirname,'private-verified-edges.json'),'utf8'));createPlaytestServer(data,path.join(__dirname,'public'),process.env.PREVIEW_ACCESS_CODE).listen(Number(process.env.PORT||8080),'0.0.0.0');}
+if(require.main===module){
+  const data=JSON.parse(fs.readFileSync(path.join(__dirname,'private-verified-edges.json'),'utf8'));
+  const {Storage}=require('@google-cloud/storage'),{createCloudRoomStore}=require('./gauntlet-room-store');
+  if(!process.env.GAUNTLET_ROOM_BUCKET)throw Error('A private playtest saved-game bucket is required.');
+  const store=createCloudRoomStore(new Storage().bucket(process.env.GAUNTLET_ROOM_BUCKET));
+  createPlaytestServer(data,path.join(__dirname,'public'),process.env.PREVIEW_ACCESS_CODE,{store}).listen(Number(process.env.PORT||8080),'0.0.0.0');
+}
 module.exports={createPlaytestServer};
 
