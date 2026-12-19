@@ -166,7 +166,7 @@
   async function begin(){
     loadBoardFromData({nodes:[],connections:[]});
     if(sharedCode){
-      try{sharedSession=JSON.parse(localStorage.getItem('cc-gauntlet-shared-session-'+sharedCode)||'null');}catch{}
+      try{sharedSession=JSON.parse(sessionStorage.getItem('cc-gauntlet-shared-session-'+sharedCode)||'null');}catch{}
       if(!sharedSession?.token){location.href='/game-mode-preview.html?join='+encodeURIComponent(sharedCode);return;}
       applyShared(await sharedRequest('state'));
       setStatus('Shared test room '+sharedCode+'. Invite another player using the room code.');
