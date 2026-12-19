@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cage Connection — game selection prototype</title>
+<style>
+:root { color-scheme:dark; font-family:Arial,sans-serif; color:#fff3df; background:#15100d; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; padding:24px; }
+button { font:inherit; cursor:pointer; border:1px solid #a17a37; background:#201912; color:#fff3df; padding:12px 16px; border-radius:5px; }
+button:focus-visible, select:focus-visible { outline:3px solid #f5cb74; outline-offset:3px; }
+button:disabled { cursor:default; opacity:.55; }
+.brand { display:flex; align-items:center; gap:18px; flex-wrap:wrap; border-bottom:1px solid #795927; padding-bottom:20px; }
+.title { color:#f5cb74; font:900 30px Georgia,serif; background:none; border:0; padding:0; text-align:left; }
+.mode { display:block; font-size:16px; color:#dcc7a7; margin-top:4px; }
+dialog { width:min(620px,calc(100% - 24px)); max-height:calc(100% - 24px); overflow:auto; margin:auto; border:1px solid #a17a37; border-radius:14px; padding:22px; background:linear-gradient(140deg,#3a2719,#18120e); color:#fff3df; }
+dialog::backdrop { background:#000b; }
+header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+h1 { color:#f5cb74; font:700 26px Georgia,serif; margin:0; }
+h2 { font:700 21px Georgia,serif; color:#f5cb74; margin:0 0 14px; }
+.choices { display:grid; gap:10px; }
+.choice { text-align:left; padding:16px; min-height:72px; }
+.choice strong { font:700 21px Georgia,serif; color:#f5cb74; display:block; }
+.choice span { display:block; margin-top:7px; line-height:1.4; font-size:16px; }
+.choice[aria-pressed="true"] { border-color:#f5cb74; background:#4b3421; }
+footer { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:22px; }
+label { display:block; font-weight:700; margin-bottom:9px; }
+select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; color:#fff3df; background:#18120e; font:inherit; }
+#difficultyDescription { min-height:3em; line-height:1.45; color:#e6d6be; }
+.notice { font-size:14px; color:#cbb99d; line-height:1.4; }
+@media(max-width:480px){ body{padding:14px} .title{font-size:25px} dialog{padding:16px} h1{font-size:23px} footer button{flex:1} }
+</style>
+</head>
+<body>
+<div class="brand">
+  <div><button class="title" id="title">CAGE CONNECTION</button><span class="mode" id="modeLabel">The Page of Cage · Classic</span></div>
+  <button id="newGame">New Game</button>
+</div>
+<dialog id="picker" aria-labelledby="pickerHeading">
+  <header><h1 id="pickerHeading">CHOOSE YOUR GAME</h1><button id="close">Close</button></header>
+  <section id="modeStep">
+    <div class="choices">
+      <button class="choice" data-mode="page" aria-pressed="true"><strong>The Page of Cage</strong><span>The original movie-chain game.</span></button>
+      <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>The Cage Gauntlet</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
+      <button class="choice" disabled><strong>The Challenge Deck</strong><span>Coming Soon</span></button>
+    </div>
+    <footer><button id="next">Choose Difficulty</button></footer>
+  </section>
+  <section id="difficultyStep" hidden>
+    <h2 id="selectedMode"></h2>
+    <label for="difficulty">Difficulty</label>
+    <select id="difficulty"></select>
+    <p id="difficultyDescription" aria-live="polite"></p>
+    <footer><button id="back">Back</button><button id="preview">Preview Selection</button></footer>
+    <p class="notice">Development preview. No room, score or saved game is created.</p>
+  </section>
+</dialog>
+<script src="game-config.js"></script>
+<script>
+const picker=document.getElementById('picker');
+const modes={page:{name:'The Page of Cage',descriptions:{classic:'Play the original rules.'}},
+  gauntlet:{name:'The Cage Gauntlet',descriptions:{classic:'Connect the ten movies in any order as one continuous chain.',advanced:'Connect the ten movies in the assigned order.',expert:'Follow the assigned order and close the loop.'}}};
+const choose=document.getElementById('modeStep'),level=document.getElementById('difficultyStep'),select=document.getElementById('difficulty');
+let selected='page';
+function showModes(){choose.hidden=false;level.hidden=true;}
+function open(){showModes();picker.showModal();}
+document.getElementById('title').onclick=open;
+document.getElementById('newGame').onclick=open;
+document.getElementById('close').onclick=()=>picker.close();
+document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
+  selected=button.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+});
+function difficultyDescription(){document.getElementById('difficultyDescription').textContent=modes[selected].descriptions[select.value];}
+document.getElementById('next').onclick=()=>{
+  document.getElementById('selectedMode').textContent=modes[selected].name;
+  select.replaceChildren(...Object.keys(CageGameConfig.rules[selected]).map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
+  difficultyDescription();choose.hidden=true;level.hidden=false;select.focus();
+};
+select.onchange=difficultyDescription;
+document.getElementById('back').onclick=showModes;
+document.getElementById('preview').onclick=()=>{
+  document.getElementById('modeLabel').textContent=modes[selected].name+' · '+select.selectedOptions[0].text;
+  picker.close();
+};
+</script>
+</body>
+</html>
