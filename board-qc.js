@@ -90,6 +90,9 @@
       const linkKey=lid||'#'+i;
       endpointsByLink.set(linkKey,[a.name,b.name]);
       if(c.type==='shared'){
+        if(typeof window.ccSequelMatch==='function' && window.ccSequelMatch(a.name,b.name,c)){
+          warnings.push({title:'Tsk, tsk! Sequel match',detail:c.sharedActor+' connects '+a.name+' and '+b.name+'. Perfectly legal, of course.',targets:[a.name,b.name]});
+        }
         recordActor(a.name,c.sharedActor,linkKey);recordActor(b.name,c.sharedActor,linkKey);
         if(!norm(c.sharedActor))addIssue('Missing shared actor',a.name+' ↔ '+b.name+' has an empty actor field.',[a.name,b.name]);
       }else{
@@ -334,6 +337,8 @@
   }
   // Title-specific evidence from distributors and film archives.
   const publishedCastEvidence = [
+    { title:'Pulp Fiction', year:1994, actors:['John Travolta','Steve Buscemi'],
+      source:'https://www.paramountplus.com/movies/video/z4Wcy_zue5VXNhCs_oVCqmxQtiz4SMc3/' },
     { title:'The Catcher Was a Spy', year:2018, actors:['Giancarlo Giannini','Guy Pearce'],
       source:'https://www.paramount.com/movies/the-catcher-was-a-spy' },
     { title:'Little Bone Lodge', year:2023, actors:['Sadie Soverall','Joely Richardson'],
@@ -874,6 +879,20 @@
       (link.bridgeYear ? Number(link.bridgeYear) === finding.year : actors.includes(norm(finding.counterpart))) &&
       actors.some(actor => matchesDocumentedActor(finding,actor))) || null;
   }
+  // Independently researched negative findings for exact Cage productions.
+  function documentedCreditFinding(title,actor,year,type,endpoint) {
+    if (norm(actor)!=='tom hanks' || (!endpoint && !year)) return null;
+    if (type && !['film','movie'].includes(norm(type))) return null;
+    const entries = [
+      ['The Rock',1996,'https://www.imdb.com/title/tt0117500/fullcredits/'],
+      ['The Frozen Ground',2013,'https://www.imdb.com/title/tt2005374/fullcredits/']
+    ];
+    const entry=entries.find(([name,release])=>norm(title)===norm(name) &&
+      (year?String(year)===String(release):endpoint));
+    return entry ? {status:'incorrect',source:entry[2],
+      detail:'Tom Hanks has no acting or stunt credit in '+entry[0]+' ('+entry[1]+') in the researched full credits and actor filmography.'} : null;
+  }
+  window.ccDocumentedCreditFinding=documentedCreditFinding;
   window.ccDocumentedBridgeFinding = documentedBridgeFinding;
 
   function verifyConnections() {
@@ -926,6 +945,8 @@
         }
         const year=isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year;
         const mediaType=isBridgeCredit ? c.bridgeMediaType : null;
+        const negative = documentedCreditFinding(x.production,x.actor,year,mediaType,!isBridgeCredit);
+        if (negative) return {...result,status:'review',source:negative.source,detail:negative.detail,documented:true};
         const publishedSource = publishedCreditSource(x.production,x.actor,year,mediaType);
         if (publishedSource) {
           const provisional=Boolean(announcedCastSource(x.production,x.actor,year,mediaType));
@@ -1138,6 +1159,17 @@
   }
 
   function boardVerdict(structure, cast) {
+    const gauntlet=window.ccGauntletStructuralAssessment?.();
+    if(gauntlet){
+      if(!gauntlet.valid)return 'Gauntlet rule findings need attention: '+gauntlet.problems.join(' ');
+      if(!gauntlet.complete)return 'Gauntlet incomplete: '+gauntlet.connections+' of '+gauntlet.target+' connections.';
+      const otherIssues=structure.issues.filter(issue=>issue.title!=='Circular connection(s)');
+      const badConnector=cast.results.some(link=>link.checks.some(check=>check.production==='Game rule'));
+      if(otherIssues.length||badConnector)return 'Gauntlet structure complete. Resolve the rule findings before claiming a win.';
+      if(cast.review||cast.unverified)return 'Gauntlet structure complete. Win unverified: cast credits still need review.';
+      if(cast.results.some(link=>link.checks.some(check=>check.provisional)))return 'Gauntlet complete with provisional cast credits for unreleased films.';
+      return 'Gauntlet complete. All saved links pass the available cast and rule checks.';
+    }
     const count = structure.movies.length;
     if (!count) return 'No board to verify.';
     const fullLoop = count >= 3 && structure.components.length === 1 &&
@@ -1151,6 +1183,13 @@
     if (cast.results.some(link=>link.checks.some(check=>check.provisional)))
       return 'Full loop found. The board meets the rules with provisional cast credits for unreleased films.';
     return 'Full loop found. All saved links pass the available cast and rule checks.';
+  }
+
+  function boardWinAssessment(structure, cast) {
+    const verdict = boardVerdict(structure, cast);
+    const eligible = verdict === 'Full loop found. All saved links pass the available cast and rule checks.' ||
+      verdict === 'Full loop found. The board meets the rules with provisional cast credits for unreleased films.';
+    return {eligible, verdict, provisional:eligible && cast.results.some(link=>link.checks.some(check=>check.provisional))};
   }
 
   function boardProofReport(structure, cast, generatedAt) {
@@ -1290,6 +1329,8 @@
     if(overlay?.contains(e.target)&&e.target.matches('[data-qc-import]'))void importEvidenceFile(e.target);
   });
   window.ccBoardQcImportRoomEvidence=importRoomEvidence;
+  window.ccBoardQcWinAssessment=()=>boardWinAssessment(scan(),verifyConnections());
+  window.ccOpenBoardQc=openQc;
   window.ccBoardQcScan=scan; // Pure diagnostic helper for regression testing.
   window.ccBoardQcVerifyConnections=verifyConnections; // Diagnostic helper; no writes.
 })();
