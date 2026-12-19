@@ -252,7 +252,7 @@
       if(!Array.isArray(p))return null;
       if(p[0]==='permanent-cast-v1'&&['cage-catalog','production-id','dated'].includes(p[1]))return key;
       if(p[0]==='legacy-cast-v1'&&p.length===3)return key;
-      if(p[0]==='automatic-permanent-v1')return key;
+      if(p[0]==='automatic-permanent-v1'||(p[0]==='confirmed-bridge-pair-v1'&&p.length===5))return key;
       if(p[0]==='auto-cast-v2'){
         const tuple=p[5];
         const link=Array.isArray(tuple)&&typeof getBoardData==='function'?getBoardData().connections?.find(c=>String(c.id)===String(tuple[0])):null;
@@ -265,6 +265,37 @@
       return permanentCreditKey(p[8],p[9],!bridge,p[10],p[11],p[12]) || (bridge&&norm(p[8])&&creditActorNorm(p[9]) ? JSON.stringify(['legacy-cast-v1',norm(p[8]),creditActorNorm(p[9])]) : null);
     }catch{return null;}
   }
+  function bridgePairCreditKey(title,leftActor,rightActor,actor){
+    const left=creditActorNorm(leftActor),right=creditActorNorm(rightActor),who=creditActorNorm(actor);
+    if(!norm(title)||!left||!right||left===right||![left,right].includes(who))return null;
+    return JSON.stringify(['confirmed-bridge-pair-v1',norm(title),...[left,right].sort(),who]);
+  }
+  function collectLegacyBridgePairs(records){
+    const groups=new Map(),result=new Map();
+    for(const [key,value] of records){
+      try{
+        const p=JSON.parse(key),source=creditSource(typeof value==='string'?value:value?.source);
+        if(!source||!Array.isArray(p))continue;
+        const auto=p[0]==='auto-cast-v2'&&Array.isArray(p[5]);
+        if(!auto&&(p.length!==13||p[5]!=='bridge'))continue;
+        const [id,version,slot,title,actor]=auto?
+          [p[5][0],p[5][3],p[5][4],p[1],p[2]]:[p[0],p[6],p[7],p[8],p[9]];
+        if(!id||![1,2].includes(slot)||!norm(title)||!creditActorNorm(actor))continue;
+        const groupKey=JSON.stringify([id,version,norm(title)]);
+        if(!groups.has(groupKey))groups.set(groupKey,new Map());
+        const group=groups.get(groupKey);
+        if(!group.has(slot))group.set(slot,{title,actor,source});
+      }catch{}
+    }
+    for(const group of groups.values()){
+      const left=group.get(1),right=group.get(2);
+      if(!left||!right)continue;
+      const lk=bridgePairCreditKey(left.title,left.actor,right.actor,left.actor);
+      const rk=bridgePairCreditKey(left.title,left.actor,right.actor,right.actor);
+      if(lk&&rk){result.set(lk,left.source);result.set(rk,right.source);}
+    }
+    return result;
+  }
   const permanentStorageKey='cage-connection-permanent-credit-confirmations-v1';
   function permanentStorageForUser(){return permanentStorageKey+'-'+(confirmationRoom()?.uid||'offline');}
   function readPermanentCredits(){
@@ -273,7 +304,8 @@
   }
   function retainPermanentCredits(records){
     const permanent=readPermanentCredits();
-    for(const [key,value] of records){
+    const combined=new Map([...records,...collectLegacyBridgePairs(records)]);
+    for(const [key,value] of combined){
       const stable=legacyPermanentKey(key),source=creditSource(typeof value==='string'?value:value?.source);
       if(stable&&source&&!permanent.has(stable))permanent.set(stable,source);
     }
@@ -423,6 +455,23 @@
     const stable=legacyPermanentKey(key);
     return !!(sharedFor(key)?.source||creditSource(readConfirmations().get(key))||(stable?.startsWith('["permanent-cast-v1"')&&permanentSource(stable)));
   };
+  async function shareSavedLibraryCredits(room){
+    try{
+      const credits=verifyConnections().results.flatMap(link=>link.checks).filter(check=>check.status==='confirmed'&&!check.shared&&check.source&&check.detail.includes('Saved credit library'));
+      const updates={};
+      for(const check of credits){
+        const key=check.libraryRoomKey||check.key;
+        if(!key||sharedFor(key))continue;
+        const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+        const id=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+        updates[id]={key,source:check.source};
+      }
+      if(confirmationRoom()?.ref!==room.ref||confirmationRoom()?.uid!==room.uid||!Object.keys(updates).length)return;
+      const currentKeys=new Set(verifyConnections().results.flatMap(link=>link.checks).filter(check=>check.status==='confirmed'&&check.detail.includes('Saved credit library')).map(check=>check.libraryRoomKey||check.key));
+      const current=Object.fromEntries(Object.entries(updates).filter(([,record])=>currentKeys.has(record.key)));
+      if(Object.keys(current).length)await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(current));
+    }catch{}
+  }
   async function openQc() {
     window.ccRefereeObserveBoard?.();
     const request=++openRequest,room=confirmationRoom();
@@ -437,6 +486,7 @@
     if(room&&autoRoomRef===room.ref&&!status)autoRoomCredits=Promise.resolve(credits);
     sharedStatus=status;
     show();
+    if(room&&!status)void shareSavedLibraryCredits(room);
   }
   // Title-specific evidence from distributors and film archives.
   const publishedCastEvidence = [
@@ -1040,6 +1090,9 @@
           x.production,x.actor,c.bridgeProductionId??null,c.bridgeMediaType??null,c.bridgeYear??null]);
         const stable=legacyPermanentKey(key);
         const retained=stable?.startsWith('["permanent-cast-v1"')?permanentSource(stable):'';
+        const pairKey=isBridgeCredit&&!c.bridgeYear&&!c.bridgeMediaType&&!c.bridgeProductionId?bridgePairCreditKey(x.production,c.leftActor,c.rightActor,x.actor):null;
+        const otherActor=slot===1?c.rightActor:c.leftActor;
+        const pairedSource=pairKey&&permanentSource(pairKey)&&permanentSource(bridgePairCreditKey(x.production,c.leftActor,c.rightActor,otherActor))?permanentSource(pairKey):'';
         const previousSource=permanentSource(JSON.stringify(['legacy-cast-v1',norm(x.production),creditActorNorm(x.actor)]));
         if(previousSource)result.previousSource=previousSource;
         const hold=creditNeedsReview(x.production,x.actor);
@@ -1065,7 +1118,7 @@
           type:isBridgeCredit?c.bridgeMediaType:undefined};
         const automatic=sharedFor(automaticCreditKey(credit,c,slot));
         const savedAutomatic=stable?.startsWith('["permanent-cast-v1"')?permanentSource(stable.replace('permanent-cast-v1','automatic-permanent-v1')):'';
-        if(automatic?.source||savedAutomatic)return {...result,status:'confirmed',source:automatic?.source||savedAutomatic,published:true,detail:automatic?.source?'Automatically confirmed · Shared in this room':'Automatically confirmed · Saved credit library'};
+        if(automatic?.source||savedAutomatic)return {...result,status:'confirmed',source:automatic?.source||savedAutomatic,published:true,libraryRoomKey:!automatic?.source?automaticCreditKey(credit,c,slot):null,detail:automatic?.source?'Automatically confirmed · Shared in this room':'Automatically confirmed · Saved credit library'};
         const live = window.ccRefereeLiveCredit?.(c,slot,x.production,x.actor);
         if (live?.source) return {...result,status:'confirmed',source:live.source,
           published:true,detail:'Matched by the referee’s live cast lookup'};
@@ -1074,8 +1127,9 @@
         }
         const shared=sharedFor(key);
         const source=shared?.source||creditSource(confirmations.get(key))||retained;
-        return source ? {...result,key,source,shared,status:'confirmed',
-          detail:shared?'Manually confirmed · Shared in this room':retained===source?'Manually confirmed · Saved credit library':'Manually confirmed · This browser'} : {...result,key};
+        if(source)return {...result,key,source,shared,status:'confirmed',detail:shared?'Manually confirmed · Shared in this room':retained===source?'Manually confirmed · Saved credit library':'Manually confirmed · This browser'};
+        if(pairedSource)return {...result,key,source:pairedSource,status:'confirmed',detail:'Previously confirmed bridge cast · Saved credit library'};
+        return {...result,key};
       });
       if(inspected.some(x=>norm(x.actor)==='nicolas cage'))
         inspected.push({production:'Game rule',actor:'Nicolas Cage',status:'review',detail:'Cage cannot be used as the connector actor'});
