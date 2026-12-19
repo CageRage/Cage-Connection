@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  function inspectConnection(board, link, sourceFor, documentedFinding) {
+  function inspectConnection(board, link, sourceFor, documentedFinding, documentedCredit) {
     const movie = id => board.nodes.find(node => String(node.id) === String(id));
     const a = movie(link.aId), b = movie(link.bId);
     const credits = link.type === 'shared'
@@ -17,6 +17,11 @@
     const finding = documentedFinding?.(link);
     if (finding?.status === 'incorrect') {
       return {status:'incorrect',reason:finding.detail,source:finding.source};
+    }
+    for (const [slot,credit] of credits.entries()) {
+      const endpoint = link.type==='shared' || slot===0 || slot===3;
+      const negative = documentedCredit?.(credit.title,credit.actor,credit.year,credit.type,endpoint);
+      if (negative?.status==='incorrect') return {status:'incorrect',reason:negative.detail,source:negative.source};
     }
     const verified = credits.every(credit => credit.title && credit.actor &&
       sourceFor?.(credit.title,credit.actor,credit.year,credit.type));
@@ -116,7 +121,7 @@
       return;
     }
     const observer = createObserver({
-      check: (board,link) => inspectConnection(board,link,window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding),
+      check: (board,link) => inspectConnection(board,link,window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding,window.ccDocumentedCreditFinding),
       defer: work => setTimeout(() => { if (observe === observer) work(); },0),
       research: async (credits,isCurrent,scope,link) => {
         const results = [];
@@ -173,7 +178,7 @@
     window.ccRefereeObserveBoard = observeBoard;
     // Research runs after save, not in the player's path. Only proven rule failures block.
     window.ccRefereeCheckBeforeSave = async (a,b,draft) => {
-      const verdict = inspectConnection({nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding);
+      const verdict = inspectConnection({nodes:[a,b]}, {...draft,aId:a.id,bId:b.id},window.ccPublishedCreditSource,window.ccDocumentedBridgeFinding,window.ccDocumentedCreditFinding);
       return verdict.status==='incorrect' ? verdict.reason : '';
     };
     observeBoard();

@@ -12057,7 +12057,24 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
       cageClosedLoopAchieved = closedLoop;
       if (justClosedLoop) {
         const dialog = document.getElementById('fullCageWinCelebration');
-        if (dialog && !dialog.open) dialog.showModal();
+        if (dialog && !dialog.open) {
+          let assessment;
+          try { assessment = window.ccBoardQcWinAssessment?.(); } catch {}
+          const eligible = assessment?.eligible === true;
+          document.getElementById('fullCageWinTitle').textContent = eligible
+            ? 'YOU HAVE COMPLETED THE PAGE OF CAGE!' : 'FULL LOOP FOUND';
+          document.getElementById('fullCageWinMessage').textContent = assessment?.verdict || 'Cast and rule verification is still required.';
+          document.getElementById('fullCageWinNote').textContent = eligible
+            ? 'Nicolas Cage would be proud.' : 'Verify the entire board to resolve outstanding credits and rule findings.';
+          const action = document.getElementById('fullCageWinAction');
+          action.textContent = eligible ? 'The Best of Times' : 'Verify the Entire Board';
+          action.onclick = () => {
+            dialog.close();
+            if (eligible) openCageStatistics(true);
+            else if (window.ccOpenBoardQc) void window.ccOpenBoardQc();
+          };
+          dialog.showModal();
+        }
       }
       if (!cageMilestoneInitialized) {
         // Existing rooms can have a full board at first render. Do not announce historical events.
@@ -15582,7 +15599,7 @@ function openCageStatistics(final=false) {
   <h2 id="fullCageWinTitle">YOU HAVE COMPLETED THE PAGE OF CAGE!</h2>
   <p id="fullCageWinMessage">Every movie. Every actor. Every last glorious connection. You're not just a winner. You're a <strong>NATIONAL TREASURE!</strong></p>
   <p id="fullCageWinNote">Nicolas Cage would be proud. Nicolas Cage would also like to know how you did that.</p>
-  <button type="button" onclick="document.getElementById('fullCageWinCelebration').close();openCageStatistics(true)">The Best of Times</button>
+  <button type="button" id="fullCageWinAction">Verify the Entire Board</button>
   <form autocomplete="off" method="dialog"><button type="submit" autofocus>Close</button></form>
 </dialog>
 
@@ -15797,9 +15814,9 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=room-evidence-3" defer></script>
+<script src="board-qc.js?v=verified-victory-4" defer></script>
 <script src="board-qc-online.js?v=room-evidence-3" defer></script>
-<script src="board-referee-trial.js?v=room-evidence-3" defer></script>
+<script src="board-referee-trial.js?v=verified-victory-4" defer></script>
 
 </body>
 </html> 
