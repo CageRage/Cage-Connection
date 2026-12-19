@@ -9,7 +9,7 @@ const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=
 function createServer(data,root=__dirname){
   const {movies}=data;
   const edges=Array.isArray(data.verifiedEdges)?data.verifiedEdges:buildGauntletEdges(data);
-  const shared=createSharedGauntlet({movies,edges});
+  const shared=createSharedGauntlet({movies,edges,publicCredits:data.publicCredits||[]});
   const directory=fs.realpathSync(root);
   function json(response,status,value){
     response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});
@@ -17,6 +17,12 @@ function createServer(data,root=__dirname){
   }
   return http.createServer(async (request,response)=>{
     const url=new URL(request.url,"http://localhost");
+    if(url.pathname==="/gauntlet/proof"){
+      if(request.method!=="POST"){json(response,405,{error:"Method unavailable."});return;}
+      try{let body="";for await(const chunk of request){body+=chunk;if(body.length>8192){json(response,413,{error:"Request too large."});return;}}
+        const input=JSON.parse(body||"{}");json(response,200,{credits:shared.proofFor(input)});
+      }catch{json(response,400,{error:"Invalid cast proof request."});}return;
+    }
     if(url.pathname.startsWith("/gauntlet/shared/")){
       try{
         const action=url.pathname.slice("/gauntlet/shared/".length);
