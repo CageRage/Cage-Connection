@@ -4339,7 +4339,7 @@ body[data-card-size="compact"] #surface .node::before {
     onclick="confirmGameSms('onlineCreate')">Verify and Enable Texts</button>
 </div>
 
-<p style="font-size:11px;color:#e8c874">SMS verification enabled for authorized testing only.</p>
+<p style="font-size:11px;color:#e8c874">Optional text alerts require a verified US mobile number.</p>
           <button type="button" class="online-primary" onclick="createRemoteGame()">Create Game</button>
           <button type="button" onclick="createRemoteGame(true)">Play Solo</button>
         </section>
@@ -4357,7 +4357,7 @@ body[data-card-size="compact"] #surface .node::before {
           <label for="onlineJoinPhone">Mobile number (optional)</label>
           <input id="onlineJoinPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="For turn notifications" />
 <label style="display:block;font-size:12px;line-height:1.5;margin:8px 0"><input id="onlineJoinSmsConsent" type="checkbox" /> I agree to receive automated Cage Connection text notifications when it is my turn, when my connection is challenged, or when a turn is skipped in this game. Message and data rates may apply. Frequency varies. Reply STOP to opt out or HELP for help.</label>
-<p style="font-size:11px;color:#e8c874">SMS verification enabled for authorized testing only.</p>
+<p style="font-size:11px;color:#e8c874">Optional text alerts require a verified US mobile number.</p>
           <div id="onlineJoinSmsVerifyPanel" hidden>
   <label for="onlineJoinSmsCode">Text verification code</label>
   <input id="onlineJoinSmsCode" type="text" inputmode="numeric"
@@ -4461,7 +4461,7 @@ body[data-card-size="compact"] #surface .node::before {
       <p style="font-size:12px;color:#e8c874;margin:8px 0">Multiplayer build: P1-GUARD-TEST • Invite links open this exact version</p>
       <div id="onlineMessage" class="online-message" aria-live="polite">Create a room, join one, or resume a saved game. Remote games autosave continuously.</div>
       <div style="margin-top:8px;color:#8f8b82;font-size:11px;line-height:1.35;">
-        Text alerts are currently limited to approved test accounts. To enable alerts on an approved account, verify your mobile number and opt in.
+        Text alerts require a verified mobile number and your consent. Availability may be limited during rollout.
       </div>
     </div>
   </div>
@@ -13741,13 +13741,15 @@ async function disableGameSms() {
     await ensureRemoteAuth();
 
     const callable = firebase.app().functions("us-central1")
-      .httpsCallable("updateSmsConsent");
+      .httpsCallable("registerVerifiedSmsConsent");
 
-    await callable({
+    const response = await callable({
       roomCode: remoteRoomCode,
       enabled: false
     });
-
+    if (response.data?.status !== "ok" || response.data?.enabled !== false) {
+      throw new Error(response.data?.reason || "Opt-out was not confirmed.");
+    }
     setOnlineMessage("Text notifications have been turned off.");
   } catch (error) {
     console.error("SMS opt-out failed:", error.code || "unknown");
