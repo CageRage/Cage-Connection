@@ -126,9 +126,9 @@
   window.saveBoard=save;
   window.saveTwoPlayerState=save;
   async function sharedRequest(action,input){
-    const headers={'Content-Type':'application/json',Authorization:'Bearer '+sharedSession.token};
-    const options=input?{method:'POST',headers,body:JSON.stringify({code:sharedCode,revision:sharedState?.revision,...input})}:{headers,cache:'no-store'};
-    const endpoint='/gauntlet/shared/'+action+(input?'':'?code='+encodeURIComponent(sharedCode));
+    const headers={'Content-Type':'application/json'};
+    const options={method:'POST',headers,body:JSON.stringify({code:sharedCode,sessionToken:sharedSession.token,revision:sharedState?.revision,...(input||{})}),cache:'no-store'};
+    const endpoint='/gauntlet/shared/'+action;
     const response=await fetch(endpoint,options);
     const payload=await response.json();
     if(!response.ok)throw Error(payload.error||'Shared test action failed.');
@@ -196,7 +196,7 @@
     setStatus("Connect the assigned films to complete your Gauntlet.");
   }
   begin().catch(error=>{
-    label.textContent="Gauntlet unavailable";
+    label.textContent="Gauntlet unavailable\n"+(error.message||"Could not start the Gauntlet.");
     setStatus(error.message||"Could not start the Gauntlet.");
   });
 })();
