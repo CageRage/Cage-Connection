@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cage Connection — game selection prototype</title>
+<title>Cage Connection — Choose your game</title>
 <style>
 :root { color-scheme:dark; font-family:Arial,sans-serif; color:#fff3df; background:#15100d; }
 * { box-sizing:border-box; }
@@ -54,7 +54,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <p id="difficultyDescription" aria-live="polite"></p>
     <div id="gauntletFormat" hidden><label for="playFormat">Play format</label><select id="playFormat"><option value="solo">Single player</option><option value="shared">Shared board (two players)</option></select><label for="hostName" id="hostNameLabel" hidden>Your name<input id="hostName" maxlength="24" style="display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"></label></div><p id="startError" role="status"></p>
     <footer><button id="back">Back</button><button id="preview">Start Gauntlet</button></footer>
-    <p class="notice">Private preview. Shared games save automatically, including the assigned movies, verified links, scores and turn.</p>
+    <p class="notice">Shared games save automatically, including the assigned movies, verified links, scores and turn.</p>
   </section>
   <section id="joinStep" hidden><h2>Join or resume a shared game</h2><label for="savedRooms">Saved games on this device</label><select id="savedRooms"><option value="">Choose a saved game</option></select><label for="joinCode">Room code</label><input id="joinCode" maxlength="6" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="joinName">Your name</label><input id="joinName" maxlength="24" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><p id="joinError" role="status"></p><label for="resumeToken">Private recovery code (only needed on a different device)</label><input id="resumeToken" type="password" maxlength="64" autocomplete="off" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="resumeSeat">Resume as</label><select id="resumeSeat"><option value="0">Host</option><option value="1">Player 2</option></select><footer><button id="joinBack">Back</button><button id="resumeShared">Resume saved game</button><button id="joinStart">Join game</button></footer></section>
 </dialog>
