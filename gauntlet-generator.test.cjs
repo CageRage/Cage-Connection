@@ -14,4 +14,6 @@ for(const difficulty of ["classic","advanced","expert"]) {
 assert.throws(()=>generateGauntlet({movies,edges:edges.slice(0,9),difficulty:"expert",random:()=>0.5}),/No verified playable assignment/);
 assert.throws(()=>generateGauntlet({movies,edges:edges.map(e=>({...e,verified:false})),difficulty:"classic",random:()=>0.5}),/No verified playable assignment/);
 assert.throws(()=>generateGauntlet({movies,edges:edges.map(e=>({...e,aActor:"Same Actor",bActor:"Same Actor"})),difficulty:"classic",random:()=>0.5}),/No verified playable assignment/);
+const bridgeConflict=edges.map((edge,i)=>({...edge,bridge:"same-bridge",aActor:"actor-"+i,bActor:"actor-"+((i+1)%10)}));
+assert.throws(()=>generateGauntlet({movies,edges:bridgeConflict,difficulty:"classic",random:()=>0.5}),/No verified playable assignment/);
 console.log("Gauntlet assignment and hidden-solvability tests passed.");
