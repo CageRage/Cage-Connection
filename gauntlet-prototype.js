@@ -25,6 +25,10 @@
    body.cc-gauntlet-prototype #toolbar .top-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:4px!important;height:auto!important;min-height:0!important}
    body.cc-gauntlet-prototype #toolbar .top-action-grid>button,body.cc-gauntlet-prototype #toolbar .top-action-grid>details{grid-column:auto!important;grid-row:auto!important;min-height:62px!important;height:auto!important}
    body.cc-gauntlet-prototype #toolbar .toolbar-actions-row .top-utility-row,body.cc-gauntlet-prototype #toolbar .top-utility-row{display:none!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>.toolbar-menu.tools-menu>summary{height:62px!important;min-height:62px!important;padding:3px!important;gap:2px!important;justify-content:center!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>.toolbar-menu.tools-menu>summary .top-symbol.top-image-symbol,
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>.toolbar-menu.tools-menu>summary .top-symbol.top-image-symbol img{width:28px!important;height:28px!important;max-width:28px!important;max-height:28px!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>.toolbar-menu.tools-menu>summary>span:last-of-type{line-height:1.1!important}
    body.cc-gauntlet-prototype .cc-gauntlet-mobile-arrange{display:block!important}
    body.cc-gauntlet-prototype #toolbar .utility-text-field{display:none!important}
   }`;
