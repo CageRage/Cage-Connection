@@ -83,8 +83,25 @@
   }
   if(sharedCode){
     const invite=modePicker.cloneNode(false);invite.textContent='Copy invite';
-    invite.onclick=async()=>{const url=new URL('/game-mode-preview.html?join='+encodeURIComponent(sharedCode),location.origin);try{await navigator.clipboard.writeText(url.href);setStatus('Shared test invite copied.');}catch{setStatus('Shared test room '+sharedCode);}};
+    invite.onclick=async()=>{const url=new URL('/game-mode-preview.html?join='+encodeURIComponent(sharedCode),location.origin);try{await navigator.clipboard.writeText(url.href);setStatus('Shared game invite copied.');}catch{setStatus('Shared game room '+sharedCode);}};
     brand?.append(invite);
+  }
+  if(sharedCode){
+    const recoveryButton=document.createElement('button');recoveryButton.type='button';recoveryButton.textContent='Save recovery code';
+    document.querySelector('.tools-menu-panel')?.append(recoveryButton);
+    const recoveryDialog=document.createElement('dialog');
+    recoveryDialog.style.cssText="width:min(540px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:#251a11;color:#fff3df;border:1px solid #a17a37;border-radius:12px;padding:20px;font:20px/1.4 Arial,sans-serif";
+    recoveryDialog.setAttribute('aria-label','Save your private recovery code');
+    const heading=document.createElement('h2');heading.textContent='Save your shared game';heading.style.color='#f5cb74';
+    const note=document.createElement('p');note.textContent='Room '+sharedCode+'. Keep your recovery code private. Use it with this room code to resume your own seat on another device.';
+    const field=document.createElement('input');field.type='password';field.readOnly=true;field.setAttribute('aria-label','Private recovery code');field.style.cssText='box-sizing:border-box;width:100%;padding:10px;font:18px Arial,sans-serif;background:#18120e;color:#fff3df;border:1px solid #a17a37';
+    const message=document.createElement('p');message.setAttribute('role','status');
+    const copy=modePicker.cloneNode(false);copy.textContent='Copy recovery code';copy.onclick=async()=>{try{await navigator.clipboard.writeText(field.value);message.textContent='Recovery code copied.';}catch{field.type='text';field.select();message.textContent='Select and copy the code.';}};
+    const reveal=modePicker.cloneNode(false);reveal.textContent='Show code';reveal.onclick=()=>{field.type=field.type==='password'?'text':'password';reveal.textContent=field.type==='password'?'Show code':'Hide code';};
+    const closeRecovery=modePicker.cloneNode(false);closeRecovery.textContent='Close';closeRecovery.onclick=()=>recoveryDialog.close();
+    recoveryDialog.append(heading,note,field,copy,reveal,message,closeRecovery);document.body.append(recoveryDialog);
+    recoveryDialog.addEventListener('close',()=>{field.value='';field.type='password';reveal.textContent='Show code';message.textContent='';});
+    recoveryButton.onclick=()=>{if(!sharedSession?.token){setStatus('Wait for the saved game to load.');return;}document.querySelector('details.tools-menu')?.removeAttribute('open');field.value=sharedSession.token;recoveryDialog.showModal();};
   }
   brand?.append(phoneArrange);
   const reset=document.getElementById("mainStartFreshButton");
@@ -136,14 +153,17 @@
   window.ccGauntletStructuralAssessment=structure;
   window.ccGauntletCheckBeforeSave=(first,second)=>{
     if(!game)return "Wait for the assigned movies to load.";
-    if(sharedCode&&(sharedPending||!sharedState||sharedState.players.length<2||sharedState.turn!==sharedSession.seat))return "Wait for your turn in the shared test.";
+    if(sharedCode&&(sharedPending||!sharedState||sharedState.players.length<2||sharedState.turn!==sharedSession.seat))return "Wait for your turn in the shared game.";
     const proposed=boardForRules();
     proposed.connections.push({aId:first.name,bId:second.name});
     const result=CageGauntletRules.assessGauntlet(game,proposed);
     return result.valid?"":result.problems[0];
   };
+  const layoutKey=()=> 'cc-gauntlet-layout-'+sharedCode+'-'+sharedSession?.seat;
   const save=()=>{
-    if(game&&!sharedCode)localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0),proofs:[...localProofs]}));
+    if(!game)return;
+    if(sharedCode&&sharedSession){localStorage.setItem(layoutKey(),JSON.stringify(getBoardData().nodes.map(({id,x,y})=>({id,x,y}))));return;}
+    localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0),proofs:[...localProofs]}));
   };
   window.saveBoard=save;
   window.saveTwoPlayerState=save;
@@ -151,7 +171,8 @@
     const headers={'Content-Type':'application/json'};
     const options={method:'POST',headers,body:JSON.stringify({code:sharedCode,sessionToken:sharedSession.token,revision:sharedState?.revision,...(input||{})}),cache:'no-store'};
     const endpoint='/gauntlet/shared/'+action;
-    const response=await fetch(endpoint,options);
+    let response;
+    try{response=await fetch(endpoint,options);}catch(error){if(action==='state')throw error;response=await fetch(endpoint,options);}
     const payload=await response.json();
     if(!response.ok)throw Error(payload.error||'Shared test action failed.');
     return payload;
@@ -159,6 +180,7 @@
   function applyShared(result){
     if(sharedState&&result.state.revision<=sharedState.revision)return;
     const priorPositions=new Map(getBoardData().nodes.map(node=>[String(node.id),{x:node.x,y:node.y}]));
+    if(!priorPositions.size)try{for(const node of JSON.parse(localStorage.getItem(layoutKey())||'[]'))if(Number.isFinite(node.x)&&Number.isFinite(node.y))priorPositions.set(String(node.id),{x:node.x,y:node.y});}catch{}
     sharedState=result.state;game=CageGameConfig.normalize(sharedState.game);difficulty=game.difficulty;
     players=sharedState.players.map(p=>({name:p.name,score:p.score}));
     currentPlayerIndex=sharedState.turn;
@@ -169,14 +191,14 @@
     const badge=document.getElementById('onlineStatusBadge');if(badge)badge.textContent=sharedCode;
   }
   async function refreshShared(){
-    if(sharedPending)return;
+    if(sharedPending||document.hidden)return;
     try{applyShared(await sharedRequest('state'));}
     catch(error){setStatus(error.message);}
   }
   async function sharedAction(action,input){
     if(sharedPending)return false;
     sharedPending=true;
-    try{const result=await sharedRequest(action,input);applyShared(result);setStatus('Shared board saved.');return true;}
+    try{const result=await sharedRequest(action,{...input,requestId:crypto.randomUUID()});applyShared(result);setStatus('Shared board saved.');return true;}
     catch(error){setStatus(error.message);return false;}
     finally{sharedPending=false;void refreshShared();}
   }
@@ -194,8 +216,9 @@
       try{sharedSession=JSON.parse(sessionStorage.getItem('cc-gauntlet-shared-session-'+sharedCode)||'null');}catch{}
       if(!sharedSession?.token){location.href='/game-mode-preview.html?join='+encodeURIComponent(sharedCode);return;}
       applyShared(await sharedRequest('state'));
-      setStatus('Shared test room '+sharedCode+'. Invite another player using the room code.');
-      setInterval(refreshShared,1500);
+      setStatus('Shared game '+sharedCode+' is saved. Invite another player using the room code.');
+      setInterval(refreshShared,2000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshShared();});
       return;
     }
     let saved;
