@@ -9,13 +9,13 @@
   const storageKey="cc-gauntlet-prototype-v1-"+difficulty;
   let game=null;
   const label=document.createElement("div");
-  label.style.cssText="font:600 15px/1.35 Arial,sans-serif;color:#f5cb74;margin-top:7px;text-align:center";
+  label.style.cssText="font:600 14px/1.35 Arial,sans-serif;color:#f5cb74;margin:7px auto 0;text-align:center;white-space:pre-line;max-width:175px;letter-spacing:normal;text-transform:none";
   label.setAttribute("role","status");
   label.textContent="The Cage Gauntlet · Loading…";
   document.querySelector(".brand-stack")?.append(label);
-  for(const selector of ['button[onclick="openMoviePicker()"]','#onlineButton','#ccExitGameButton','button[onclick="startRemoveMovie()"]','button[onclick="resetBoard()"]']){
+  for(const selector of ['button[onclick="openMoviePicker()"]','#onlineButton','#ccExitGameButton','#mainChallengeButton','button[onclick="startRemoveMovie()"]','button[onclick="resetBoard()"]']){
     const button=document.querySelector(selector);
-    if(button)button.hidden=true;
+    if(button)button.style.setProperty('display','none','important');
   }
   const reset=document.getElementById("mainStartFreshButton");
   if(reset){
@@ -39,7 +39,7 @@
     if(!game)return true;
     const result=structure();
     const title="The Cage Gauntlet · "+difficulty[0].toUpperCase()+difficulty.slice(1);
-    label.textContent=title+" — "+result.connections+"/"+result.target+" connections";
+    label.textContent="The Cage Gauntlet\n"+difficulty[0].toUpperCase()+difficulty.slice(1)+" · "+result.connections+"/"+result.target;
     if(result.complete)label.textContent+=" · Complete chain; verify cast credits";
     if(game.difficulty!=="classic")label.title="Required order: "+game.movieIds.join(" → ");
     return true;
