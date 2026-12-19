@@ -52,8 +52,8 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <label for="difficulty">Difficulty</label>
     <select id="difficulty"></select>
     <p id="difficultyDescription" aria-live="polite"></p>
-    <footer><button id="back">Back</button><button id="preview">Preview Selection</button></footer>
-    <p class="notice">Development preview. No room, score or saved game is created.</p>
+    <footer><button id="back">Back</button><button id="preview">Start Gauntlet</button></footer>
+    <p class="notice">Single-player development preview. Your production rooms and scores are separate.</p>
   </section>
 </dialog>
 <script src="game-config.js"></script>
@@ -76,11 +76,16 @@ function difficultyDescription(){document.getElementById('difficultyDescription'
 document.getElementById('next').onclick=()=>{
   document.getElementById('selectedMode').textContent=modes[selected].name;
   select.replaceChildren(...Object.keys(CageGameConfig.rules[selected]).map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
+  document.getElementById('preview').textContent=selected==='gauntlet'?'Start Gauntlet':'Preview Selection';
   difficultyDescription();choose.hidden=true;level.hidden=false;select.focus();
 };
 select.onchange=difficultyDescription;
 document.getElementById('back').onclick=showModes;
 document.getElementById('preview').onclick=()=>{
+  if(selected==='gauntlet'){
+    location.href='/?gauntletPrototype=1&difficulty='+encodeURIComponent(select.value);
+    return;
+  }
   document.getElementById('modeLabel').textContent=modes[selected].name+' · '+select.selectedOptions[0].text;
   picker.close();
 };
