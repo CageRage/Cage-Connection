@@ -1112,6 +1112,8 @@
         const mediaType=isBridgeCredit ? c.bridgeMediaType : null;
         const negative = documentedCreditFinding(x.production,x.actor,year,mediaType,!isBridgeCredit);
         if (negative) return {...result,status:'review',source:negative.source,detail:negative.detail,documented:true};
+        const gauntletCredit=window.ccGauntletServerCredit?.(c,slot,x.production,x.actor);
+        if(gauntletCredit?.source)return {...result,status:'confirmed',source:gauntletCredit.source,published:true,detail:'Confirmed by the Gauntlet cast evidence'};
         const publishedSource = publishedCreditSource(x.production,x.actor,year,mediaType);
         if (publishedSource) {
           const provisional=Boolean(announcedCastSource(x.production,x.actor,year,mediaType));
