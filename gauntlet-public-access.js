@@ -2,7 +2,7 @@
 
 // Limits apply per authenticated identity on each service instance. A public
 // deployment also has a bounded instance count and a separate private bucket.
-const defaultLimits={create:8,join:40,assignment:120,proof:240,play:180,skip:180,remove:180,state:4000};
+const defaultLimits={create:8,join:40,assignment:120,proof:240,play:180,skip:180,remove:180,state:4000,attempt:180,redraw:120,resume:240};
 
 function createPublicAccess({verifyIdToken,verifyAppCheckToken,allowedAppId,limits=defaultLimits,now=Date.now}){
   if(typeof verifyIdToken!=='function'||typeof verifyAppCheckToken!=='function'||!allowedAppId)throw Error('Public Gauntlet requires Firebase Auth and a registered App Check application.');
@@ -38,4 +38,3 @@ function createPublicAccess({verifyIdToken,verifyAppCheckToken,allowedAppId,limi
 }
 
 module.exports={createPublicAccess};
-
