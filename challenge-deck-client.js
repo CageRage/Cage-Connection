@@ -22,7 +22,7 @@
   async function request(action,input={}){
     if(busy)return;busy=true;for(const button of document.querySelectorAll('button'))button.disabled=true;
     message('Checking the challenge…');
-    try{const response=await fetch('/challenge-deck/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...input})});const data=await response.json();if(!response.ok)throw Error(data.error||'The playtest is unavailable.');token=data.token;state=data.state;localStorage.setItem(storage,token);message(data.outcome?.reason||'Puzzle ready.',data.outcome?.status||'');render();if(data.outcome?.status==='satisfied'){$('first').value='';$('second').value='';for(const id of ['actor','left','right','bridge'])$(id).value='';renderMovies();}}
+    try{const response=await window.ccGauntletFetch('/challenge-deck/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...input})});const data=await response.json();if(!response.ok)throw Error(data.error||'The game service is unavailable.');token=data.token;state=data.state;localStorage.setItem(storage,token);message(data.outcome?.reason||'Puzzle ready.',data.outcome?.status||'');render();if(data.outcome?.status==='satisfied'){$('first').value='';$('second').value='';for(const id of ['actor','left','right','bridge'])$(id).value='';renderMovies();}}
     catch(error){message(error.message,'inconclusive');}
     finally{busy=false;for(const button of document.querySelectorAll('button'))button.disabled=false;if(state)render();else $('resumeGame').disabled=!token;}
   }
@@ -32,4 +32,3 @@
   $('draw').onclick=()=>request('redraw');$('newGame').onclick=()=>{if(state&&!confirm('Start a new Challenge Deck puzzle?'))return;request('create');};$('resumeGame').onclick=()=>request('resume');
   try{token=localStorage.getItem(storage);}catch{}$('resumeGame').disabled=!token;if(token)request('resume');
 })();
-
