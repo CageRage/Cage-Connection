@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node gauntlet-public-release.js",
     "start:public": "node gauntlet-public-release.js",
-    "test": "node gauntlet-shared.test.cjs && node gauntlet-durable.test.cjs && node gauntlet-public-access.test.cjs && node gauntlet-api.test.cjs && node gauntlet-public-release.test.cjs",
+    "test": "node gauntlet-shared.test.cjs && node gauntlet-durable.test.cjs && node gauntlet-public-access.test.cjs && node gauntlet-api.test.cjs && node gauntlet-public-release.test.cjs && node --test gauntlet-assets.test.cjs",
     "start:preview": "node gauntlet-preview-gate.js"
   },
   "engines": {
