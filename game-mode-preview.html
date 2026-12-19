@@ -88,7 +88,7 @@ function difficultyDescription(){document.getElementById('difficultyDescription'
 document.getElementById('next').onclick=()=>{
   document.getElementById('selectedMode').textContent=modes[selected].name;
   select.replaceChildren(...Object.keys(CageGameConfig.rules[selected]).map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
-  document.getElementById('preview').textContent=selected==='gauntlet'?'Start Gauntlet':'Preview Selection';
+  document.getElementById('preview').textContent=selected==='gauntlet'?'Start Gauntlet':'Open Page of Cage';
   document.getElementById('gauntletFormat').hidden=selected!=='gauntlet';sharedFormat();
   difficultyDescription();choose.hidden=true;level.hidden=false;join.hidden=true;select.focus();
 };
@@ -106,8 +106,7 @@ document.getElementById('preview').onclick=async()=>{
     location.href='/?gauntletPrototype=1&difficulty='+encodeURIComponent(select.value);
     return;
   }
-  document.getElementById('modeLabel').textContent=modes[selected].name+' · '+select.selectedOptions[0].text;
-  picker.close();
+  location.href='https://cagerage.github.io/Cage-Connection/';
 };
 const invited=new URLSearchParams(location.search).get('join');
 if(invited){picker.showModal();choose.hidden=true;level.hidden=true;join.hidden=false;document.getElementById('joinCode').value=invited.toUpperCase();}
