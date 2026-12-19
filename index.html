@@ -9277,6 +9277,7 @@ function renderNode(nodeObj) {
       img.className = "node-poster";
       img.alt = "";
       img.onload = function () {
+        if(title.parentNode!==nodeObj.el)return;
         nodeObj.el.insertBefore(img, title);
         draw();
       };
