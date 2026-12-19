@@ -131,7 +131,7 @@
   window.ccGauntletStoreProof=async link=>{
     if(sharedCode||!link?.id)return;
     try{
-      const response=await fetch('/gauntlet/proof',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(3000),body:JSON.stringify({a:link.a.name,b:link.b.name,type:link.type,sharedActor:link.sharedActor,bridgeTitle:link.bridgeTitle,leftActor:link.leftActor,rightActor:link.rightActor})});
+      const response=await (window.ccGauntletFetch||fetch)('/gauntlet/proof',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(3000),body:JSON.stringify({a:link.a.name,b:link.b.name,type:link.type,sharedActor:link.sharedActor,bridgeTitle:link.bridgeTitle,leftActor:link.leftActor,rightActor:link.rightActor})});
       if(!response.ok)return;
       const result=await response.json();if(Array.isArray(result.credits)&&result.credits.length)localProofs.set(String(link.id),result.credits);
     }catch{}
@@ -172,7 +172,7 @@
     const options={method:'POST',headers,body:JSON.stringify({code:sharedCode,sessionToken:sharedSession.token,revision:sharedState?.revision,...(input||{})}),cache:'no-store'};
     const endpoint='/gauntlet/shared/'+action;
     let response;
-    try{response=await fetch(endpoint,options);}catch(error){if(action==='state')throw error;response=await fetch(endpoint,options);}
+    try{response=await (window.ccGauntletFetch||fetch)(endpoint,options);}catch(error){if(action==='state')throw error;response=await (window.ccGauntletFetch||fetch)(endpoint,options);}
     const payload=await response.json();
     if(!response.ok)throw Error(payload.error||'Shared test action failed.');
     return payload;
@@ -231,7 +231,7 @@
       }catch{saved=null;game=null;}
     }
     if(!saved){
-      const response=await fetch("/gauntlet/assignment?difficulty="+encodeURIComponent(difficulty),{cache:"no-store"});
+      const response=await (window.ccGauntletFetch||fetch)("/gauntlet/assignment?difficulty="+encodeURIComponent(difficulty),{cache:"no-store"});
       const payload=await response.json();
       if(!response.ok)throw Error(payload.error||"No playable puzzle is available.");
       game=CageGameConfig.normalize(payload);
