@@ -29,7 +29,7 @@
       if(rule.order==="fixed"&&!expected.has(key))problems.push("This connection does not follow the assigned order.");
       actual.add(key);neighbors.get(a).add(b);neighbors.get(b).add(a);
     }
-    if([...neighbors.values()].some(set=>set.size>2))problems.push("A Gauntlet must remain unbranched.");
+    if([...neighbors.values()].some(set=>set.size>2))problems.push("A Caged In board must remain unbranched.");
     const seen=new Set();
     const queue=[ids[0]];
     while(queue.length){
