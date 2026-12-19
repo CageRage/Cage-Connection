@@ -7924,12 +7924,30 @@ function handlePosterEdit(nodeObj) {
       button.style.outline = challengeMode ? "3px solid #ffd54a" : "";
       button.style.outlineOffset = challengeMode ? "-3px" : "";
     }
-    function startChallengeMode() {
+    async function startChallengeMode() {
     if (challengeMode) {
       challengeMode = false;
+      syncChallengeButton();
       setStatus("Challenge cancelled.");
       return;
     }
+    if (remoteRoomRef) {
+      const room = remoteRoomRef;
+      try {
+        const pending = (await room.child("challenge").once("value")).val();
+        if (room !== remoteRoomRef) return;
+        if (pending) {
+          dismissedChallengeId = null;
+          showChallengeEventModal(pending);
+          return;
+        }
+      } catch (err) {
+        console.error("Unable to check pending challenge", err);
+        setStatus("Unable to check for a pending challenge. Please reconnect.");
+        return;
+      }
+    }
+    if (!remoteTurnAllowed()) return;
     breakConnectionMode = false;
 challengeMode = true;
   castLookupMode = false;
@@ -8444,6 +8462,43 @@ async function closeResolvedChallenge(challenge){
   }
   hideChallengeEventModal();
 }
+function challengeOwnerMismatch(challenge, connection) {
+  return !!connection && Number.isInteger(connection.owner) &&
+    (connection.owner === Number(challenge.challengerIndex) ||
+      connection.owner !== Number(challenge.challengedPlayerIndex));
+}
+
+async function dismissInvalidChallenge(challenge) {
+  if (!remoteRoomRef || remotePlayerIndex !== Number(challenge.challengerIndex)) return;
+  const room = remoteRoomRef;
+  const context = wholeCageContext();
+  try {
+    const game = (await room.once("value")).val() || {};
+    const pending = game.challenge;
+    const owner = game.gameConnectionOwners?.[challenge.connectionId];
+    const recorded = game.state?.resolvedChallengeIds?.[challenge.id] ||
+      game.gameChallengeResolutions?.[challenge.id];
+    if (!wholeCageContextCurrent(context) || pending?.id !== challenge.id || recorded ||
+        !owner?.active || owner.gameId !== game.state?.bonusGameId ||
+        !challengeOwnerMismatch(pending, owner)) {
+      setStatus("Could not verify this challenge as invalid. No challenge was dismissed.");
+      return;
+    }
+    const cleared = await room.child("challenge").transaction(current =>
+      current?.id === challenge.id ? null : undefined);
+    if (!wholeCageContextCurrent(context)) return;
+    if (cleared.committed) {
+      hideChallengeEventModal();
+      setStatus("Invalid challenge dismissed. No points or connections changed.");
+    } else {
+      setStatus("The challenge changed. Reopen Challenge to see its current status.");
+    }
+  } catch (err) {
+    console.error("Invalid challenge dismissal failed", err);
+    setStatus("Unable to dismiss this challenge. Please reconnect and retry.");
+  }
+}
+
 function showChallengeEventModal(challenge){
   if(!challengeEventOverlay||!challengeEventText||!challengeEventActions||!challengeWaiting)return;
   if(!challenge){dismissedChallengeId=null;hideChallengeEventModal();return;}
@@ -8485,6 +8540,21 @@ function showChallengeEventModal(challenge){
       challengeEventActions.append(retry);
       challengeWaiting.textContent =
         "The challenge has already been scored. Retry sending the result without changing the score.";
+      challengeEventOverlay.classList.remove("hidden");
+      return;
+    }
+
+    if (remoteRoomRef && challengeOwnerMismatch(challenge, connections.find(c => c.id === challenge.connectionId))) {
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = "Dismiss Invalid Challenge";
+      dismiss.addEventListener("click", () => dismissInvalidChallenge(challenge));
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "Close Challenge";
+      close.addEventListener("click", () => dismissChallengeSpectator(challenge));
+      challengeEventActions.append(dismiss, close);
+      challengeWaiting.textContent = "This challenge points to the wrong connection owner. Dismiss it without changing the score.";
       challengeEventOverlay.classList.remove("hidden");
       return;
     }
@@ -8544,17 +8614,11 @@ function challengeConnection(connectionId) {
   if (!c) return;
   challengeMode = false;
   syncChallengeButton();
+  if (!remoteTurnAllowed()) return;
   const challengerIndex = currentPlayerIndex;
-  const ownerIndex =
-    typeof c.owner === "number" ? c.owner : null;
-
-  const challengedPlayerIndex =
-    Number.isInteger(ownerIndex) &&
-    ownerIndex >= 0 &&
-    ownerIndex < players.length &&
-    ownerIndex !== challengerIndex
-      ? ownerIndex
-      : nextPlayablePlayerIndex(challengerIndex);
+  const ownerIndex = Number.isInteger(c.owner) && c.owner >= 0 && c.owner < players.length
+    ? c.owner : null;
+  const challengedPlayerIndex = ownerIndex;
   const isShared = c.type === "shared";
   const route = isShared
     ? `${c.a.name} ↔ ${c.b.name} (shared actor: ${c.sharedActor || "unknown"})`
@@ -8575,6 +8639,11 @@ function challengeConnection(connectionId) {
     points:isShared ? 1 : 2,
     createdAt:Date.now()
   };
+  if (ownerIndex === null || ownerIndex === challengerIndex) {
+    showSoloChallengeVerification(challenge, ownerIndex === challengerIndex
+      ? "Verify your own connection" : "Verify a connection with no recorded owner");
+    return;
+  }
   showChallengeConfirmModal(challenge);
 }
 
@@ -8603,7 +8672,7 @@ function showChallengeConfirmModal(challenge){
   challengeEventOverlay.classList.remove("hidden");
 }
 
-function showSoloChallengeVerification(challenge){
+function showSoloChallengeVerification(challenge, label="Single-player connection verification"){
   if(!challengeEventOverlay||!challengeEventText||!challengeEventActions||!challengeWaiting)return;
   document.getElementById("challengeEventTitle").textContent = "Connection Verification";
   const route=challenge.route||"This connection";
@@ -8621,7 +8690,7 @@ function showSoloChallengeVerification(challenge){
     const rightActor=challenge.rightActor||"the second listed actor";
     prompt=`Check this movie connection. ${left} connects to ${right} through ${bridge}. ${leftActor} must appear in both ${left} and ${bridge}; ${rightActor} must appear in both ${bridge} and ${right}. Is the connection valid?`;
   }
-  challengeEventText.innerHTML=`<strong>${escapeHtml(route)}</strong><br>Single-player connection verification`;
+  challengeEventText.innerHTML=`<strong>${escapeHtml(route)}</strong><br>${escapeHtml(label)}`;
   challengeEventActions.innerHTML="";
   const test=document.createElement("a");
   test.href=`https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
@@ -8638,41 +8707,71 @@ function showSoloChallengeVerification(challenge){
   challengeEventOverlay.classList.remove("hidden");
 }
 
+let challengeSubmissionPending = false;
 async function commitChallengeEvent(challenge){
-  if(!challenge)return;
-  // A single occupied room seat is verification-only; do not write a self-challenge.
-  // Check Firebase membership at confirmation time so multiplayer remains unchanged.
-  if(remoteRoomRef){
-    let occupiedCount;
-    try{
-      const snap=await remoteRoomRef.child("members").once("value");
-      const members=snap.val()||{};
-      occupiedCount=Object.values(members).filter(m=>m&&m.occupied===true&&typeof m.uid==="string"&&m.uid.length>0).length;
-    }catch(err){
-      console.error("Challenge membership check failed",err);
-      setStatus("Unable to verify room players. Challenge not submitted.");
-      return;
-    }
-    if(occupiedCount===1){
+  if (!challenge || challengeSubmissionPending) return;
+  challengeSubmissionPending = true;
+  try {
+    const challengerIndex = Number(challenge.challengerIndex);
+    const challenger = players[challengerIndex]?.name || "Player " + (challengerIndex + 1);
+    if (remoteRoomRef) {
+      const room = remoteRoomRef;
+      const context = wholeCageContext();
+      const game = (await room.once("value")).val() || {};
+      if (!wholeCageContextCurrent(context)) return;
+      if (game.challenge) {
+        dismissedChallengeId = null;
+        showChallengeEventModal(game.challenge);
+        setStatus("An earlier challenge is still pending. Resolve it before starting another.");
+        return;
+      }
+      const members = game.members || {};
+      const activeMembers = Object.values(members).filter(m => m && m.occupied === true && m.uid);
+      if (activeMembers.length === 1) {
+        showSoloChallengeVerification(challenge);
+        return;
+      }
+      const current = game.state || {};
+      const owner = game.gameConnectionOwners?.[challenge.connectionId];
+      const link = Object.values(current.board?.connections || {}).find(item => item?.id === challenge.connectionId);
+      const target = challenge.challengedPlayerIndex;
+      if (current.currentPlayerIndex !== context.seat || challengerIndex !== context.seat) {
+        hideChallengeEventModal();
+        setStatus("The turn changed. Challenge not submitted.");
+        return;
+      }
+      if (!link || !owner?.active || owner.gameId !== current.bonusGameId ||
+          !Number.isInteger(target) || target === challengerIndex || !members[target]?.occupied ||
+          (Number.isInteger(owner.owner) && owner.owner !== target) ||
+          (owner.ownerUid && owner.ownerUid !== members[target].uid)) {
+        showSoloChallengeVerification(challenge, "Connection ownership could not be confirmed");
+        return;
+      }
+      const saved = await room.child("challenge").transaction(existing =>
+        existing === null ? challenge : undefined);
+      if (!wholeCageContextCurrent(context)) return;
+      if (!saved.committed) {
+        const pending = saved.snapshot.val();
+        if (pending) {
+          dismissedChallengeId = null;
+          showChallengeEventModal(pending);
+        }
+        setStatus("Challenge not submitted. An earlier challenge is still pending.");
+        return;
+      }
+    } else if (players.filter(p => p && p.name).length === 1) {
       showSoloChallengeVerification(challenge);
       return;
+    } else {
+      showChallengeEventModal(challenge);
     }
-  }else if(players.filter(p=>p&&p.name).length===1){
-    showSoloChallengeVerification(challenge);
-    return;
-  }
-  const challengerIndex=Number(challenge.challengerIndex);
-  const challenger=players[challengerIndex]?.name||`Player ${challengerIndex+1}`;
-  addDockRecent(`${challenger} challenged ${challenge.route}.`);
-  setStatus(`${challenge.route} has been challenged.`);
-  if(remoteRoomRef){
-    remoteRoomRef.child("challenge").set(challenge).catch(err=>{
-      console.error("Challenge sync failed",err);
-      hideChallengeEventModal();
-      setStatus("Challenge could not be saved. An earlier challenge may still be pending.");
-    });
-  }else{
-    showChallengeEventModal(challenge);
+    addDockRecent(challenger + " challenged " + challenge.route + ".");
+    setStatus(challenge.route + " has been challenged.");
+  } catch (err) {
+    console.error("Challenge submission failed", err);
+    setStatus("Challenge could not be saved. Reopen Challenge to check its status.");
+  } finally {
+    challengeSubmissionPending = false;
   }
 }
 
