@@ -3,6 +3,7 @@
 
 const {randomBytes, randomUUID,createHash,timingSafeEqual}=require('node:crypto');
 const {createMemoryRoomStore}=require('./gauntlet-room-store');
+const {documentedBridgeFinding,documentedCreditFinding}=require('./gauntlet-documented-findings');
 const {assessGauntlet}=require('./gauntlet-board');
 const {generateGauntlet}=require('./gauntlet-generator');
 
@@ -128,7 +129,14 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
     if(type==='shared')connection.sharedActor=clean(input.sharedActor);
     else Object.assign(connection,{bridgeTitle:clean(input.bridgeTitle),leftActor:clean(input.leftActor),rightActor:clean(input.rightActor)});
     if(type==='bridge'&&(!connection.bridgeTitle||norm(connection.leftActor)===norm(connection.rightActor)))fail(400,'A bridge requires a production and two different actors.');
+    const documented=documentedBridgeFinding(connection);
+    if(documented?.status==='incorrect')fail(400,documented.detail);
     const appearances=castPairs(connection,nodes);
+    for(const [slot,[production,actor]] of appearances.entries()){
+      const endpoint=type==='shared'||slot===0||slot===3;
+      const finding=documentedCreditFinding(production,actor,null,null,endpoint);
+      if(finding?.status==='incorrect')fail(400,finding.detail);
+    }
     if(appearances.some(([,actor])=>!actor||norm(actor)==='nicolas cage'))fail(400,'Enter valid connecting actors other than Nicolas Cage.');
     const pairKey=([production,actor])=>JSON.stringify([norm(production),norm(actor)]);
     const existing=new Set(room.board.connections.flatMap(link=>castPairs(link,nodes).map(pairKey)));
