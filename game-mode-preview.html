@@ -42,7 +42,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
   <section id="modeStep">
     <div class="choices">
       <button class="choice" data-mode="page" aria-pressed="true"><strong>The Page of Cage</strong><span>The original movie-chain game.</span></button>
-      <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>The Cage Gauntlet</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
+      <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>Caged In</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
       <button class="choice" disabled><strong>The Challenge Deck</strong><span>Coming Soon</span></button>
     </div>
     <footer><button id="joinShared">Join or resume shared game</button><button id="next">Choose Difficulty</button></footer>
@@ -63,7 +63,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
 <script>
 const picker=document.getElementById('picker');
 const modes={page:{name:'The Page of Cage',descriptions:{classic:'Play the original rules.'}},
-  gauntlet:{name:'The Cage Gauntlet',descriptions:{classic:'Connect the ten movies in any order as one continuous chain.',advanced:'Connect the ten movies in the assigned order.',expert:'Follow the assigned order and close the loop.'}}};
+  gauntlet:{name:'Caged In',descriptions:{classic:'Connect the ten movies in any order as one continuous chain.',advanced:'Connect the ten movies in the assigned order.',expert:'Follow the assigned order and close the loop.'}}};
 const choose=document.getElementById('modeStep'),level=document.getElementById('difficultyStep'),select=document.getElementById('difficulty');
 let selected='page';
 const join=document.getElementById('joinStep');
