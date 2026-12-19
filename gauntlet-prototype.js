@@ -124,7 +124,7 @@
     reset.textContent=sharedCode?'Game modes':'New Puzzle';
     reset.onclick=()=>{
       if(sharedCode){location.href='/game-mode-preview.html';return;}
-      if(getBoardData().connections.length&&!confirm("Start a new Gauntlet? Your current prototype puzzle will be replaced."))return;
+      if(getBoardData().connections.length&&!confirm("Start a new Caged In puzzle? This replaces your current single-player puzzle."))return;
       localStorage.removeItem(storageKey);
       location.reload();
     };
@@ -258,10 +258,10 @@
     loadBoardFromData(saved.board);
     save();
     progress();
-    setStatus("Connect the assigned films to complete your Gauntlet.");
+    setStatus("Connect the assigned films to complete Caged In.");
   }
   begin().catch(error=>{
-    label.textContent="Gauntlet unavailable\n"+(error.message||"Could not start the Gauntlet.");
-    setStatus(error.message||"Could not start the Gauntlet.");
+    label.textContent="Caged In unavailable\n"+(error.message||"Could not start Caged In.");
+    setStatus(error.message||"Could not start Caged In.");
   });
 })();
