@@ -9957,6 +9957,7 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
   let first = connectFirstNode;
   const firstId=first.id, secondId=obj.id;
   const context=wholeCageContext();
+  const sharedGauntletRevision=window.ccGauntletSharedRevision?.();
   let result;
   while(true){
     result=await showConnectionDialog(first,obj,draft,draftMessage);
@@ -9987,6 +9988,12 @@ function calculateDynamicChainMergeBonus(baselineSpineIds, mergedStartNodeId) {
       :"Your draft is still open. Change the actor or try again.";
   }
 
+  if(window.ccGauntletCommitShared){
+    const committed=await window.ccGauntletCommitShared(first,obj,result,sharedGauntletRevision);
+    clearSelection();connectFirstNode=null;
+    if(!committed)connectModeActive=true;
+    return;
+  }
   const scoringPositions=nodes.map(n=>({id:n.id,x:n.x,y:n.y}));
   const chainMergeBaseline=getDynamicChainMergeBaseline(first,obj);
   const scoreBeforeConnection = Number(players[currentPlayerIndex].score || 0);
@@ -11832,6 +11839,7 @@ function clearFocus() {
 }
 
 async function deleteConnection(connectionId, silent = false, breakMessage = "Connection removed.", wrong = false, options = {}) {
+      if(window.ccGauntletRemoveShared)return window.ccGauntletRemoveShared(connectionId,wrong);
       if(remoteRoomRef){
         const link=connections.find(c=>c.id===connectionId);if(!link)return false;
         if(link.owner!==wholeCageSeat()){
@@ -11874,6 +11882,7 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
    async function editConnection(connectionId) {
   const c = connections.find(x => x.id === connectionId);
   if (!c) return;
+  if(window.ccGauntletRemoveShared){setStatus("To revise a connection in the shared test, break your own link and reconnect the films.");return;}
   const context=remoteRoomRef?wholeCageContext():null;
   const expectedVersion=Number.isSafeInteger(c.editVersion)?c.editVersion:0;
   if(context&&c.owner!==context.seat){setStatus("Only the connection owner can edit it.");return;}
