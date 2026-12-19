@@ -23,13 +23,19 @@ function createServer(data,root=__dirname){
       catch{json(response,503,{error:"No verified playable assignment was found. Try another difficulty."});}
       return;
     }
-    let file;
+    let file,relative;
     try{
-      const relative=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname);
+      relative=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname);
       if(relative.split("/").some(part=>part.startsWith("."))||relative.includes("private-source")||relative.includes("gauntlet-generator")||relative.includes("gauntlet-evidence")||relative.includes("gauntlet-dev-server"))throw Error("private");
       file=fs.realpathSync(path.join(directory,relative));
       if(!file.startsWith(directory+path.sep)||!fs.statSync(file).isFile()||!TYPES[path.extname(file)])throw Error("not found");
-    }catch{json(response,404,{error:"Unavailable."});return;}
+    }catch{
+      // The prototype reuses the public production artwork if the checkout is sparse.
+      if(relative && !relative.includes("..") && !relative.split("/").some(part=>part.startsWith(".")) && /\\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(relative)){
+        response.writeHead(302,{Location:"https://cagerage.github.io/Cage-Connection"+relative});response.end();return;
+      }
+      json(response,404,{error:"Unavailable."});return;
+    }
     response.writeHead(200,{"Content-Type":TYPES[path.extname(file)],"Cache-Control":"no-store"});
     fs.createReadStream(file).pipe(response);
   });
