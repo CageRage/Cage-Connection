@@ -12,11 +12,14 @@ function generateGauntlet({movies, edges, difficulty, random=Math.random, maxAtt
   const rule = rules.gauntlet[difficulty];
   if (!rule) throw new Error("Unsupported Gauntlet difficulty.");
   const ids=[...new Set(movies)];
-  const byId=new Map(ids.map(id=>[id,new Set()]));
+  const byId=new Map(ids.map(id=>[id,[]]));
+  const normActor=value=>String(value||'').trim().toLowerCase();
   for (const edge of edges) {
     if (edge.verified!==true || edge.a===edge.b || !byId.has(edge.a) || !byId.has(edge.b)) continue;
-    byId.get(edge.a).add(edge.b);
-    byId.get(edge.b).add(edge.a);
+    const left=normActor(edge.aActor),right=normActor(edge.bActor);
+    if(!left || !right || left==="nicolas cage" || right==="nicolas cage") continue;
+    byId.get(edge.a).push({to:edge.b,fromActor:left,toActor:right});
+    byId.get(edge.b).push({to:edge.a,fromActor:right,toActor:left});
   }
   function shuffled(values) {
     const items=[...values];
@@ -28,14 +31,16 @@ function generateGauntlet({movies, edges, difficulty, random=Math.random, maxAtt
   }
   let attempts=0;
   const path=[], visited=new Set();
-  function extend(id) {
+  function extend(id, incomingActor=null, firstActor=null) {
     if (++attempts>maxAttempts) return false;
     path.push(id); visited.add(id);
     if (path.length===rule.count) {
-      if(rule.goal!=="loop" || byId.get(id).has(path[0])) return true;
+      if(rule.goal!=="loop" || byId.get(id).some(edge=>edge.to===path[0] &&
+        edge.fromActor!==incomingActor && edge.toActor!==firstActor)) return true;
     } else {
-      for(const neighbor of shuffled(byId.get(id))) {
-        if(!visited.has(neighbor) && extend(neighbor)) return true;
+      for(const edge of shuffled(byId.get(id))) {
+        if(!visited.has(edge.to) && edge.fromActor!==incomingActor &&
+          extend(edge.to,edge.toActor,firstActor??edge.fromActor)) return true;
         if(attempts>maxAttempts) break;
       }
     }
