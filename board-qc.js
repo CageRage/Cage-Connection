@@ -235,6 +235,99 @@
     const uid=firebase.auth().currentUser?.uid;
     return uid ? {ref:remoteRoomRef,uid} : null;
   }
+  // A cast appearance belongs to a production, independently of the board link.
+  // Legacy bridge records without a production identifier or a year/type stay exact.
+  function permanentCreditKey(title,actor,endpoint,productionId,mediaType,year) {
+    if(!norm(title)||!creditActorNorm(actor)||norm(actor)==='nicolas cage')return null;
+    const type=String(mediaType||'').toLowerCase();
+    const kind=['film','movie'].includes(type)?'film':['tv','series','tv series','television','tvseries','show'].includes(type)?'tv':'';
+    const identity=endpoint?['cage-catalog',norm(title)]:
+      productionId?['production-id',String(productionId),norm(title)]:
+      kind&&Number.isInteger(Number(year))&&Number(year)>=1800?['dated',norm(title),kind,Number(year)]:null;
+    return identity?JSON.stringify(['permanent-cast-v1',...identity,creditActorNorm(actor)]):null;
+  }
+  function legacyPermanentKey(key) {
+    try {
+      const p=JSON.parse(key);
+      if(!Array.isArray(p))return null;
+      if(p[0]==='permanent-cast-v1'&&['cage-catalog','production-id','dated'].includes(p[1]))return key;
+      if(p[0]==='legacy-cast-v1'&&p.length===3)return key;
+      if(p[0]==='automatic-permanent-v1')return key;
+      if(p[0]==='auto-cast-v2'){
+        const tuple=p[5];
+        const link=Array.isArray(tuple)&&typeof getBoardData==='function'?getBoardData().connections?.find(c=>String(c.id)===String(tuple[0])):null;
+        const endpoint=link&&(link.type==='shared'||tuple[4]===0||tuple[4]===3);
+        const stable=permanentCreditKey(p[1],p[2],endpoint,tuple?.[5],p[4],p[3]);
+        return stable?stable.replace('permanent-cast-v1','automatic-permanent-v1'):JSON.stringify(['legacy-cast-v1',norm(p[1]),creditActorNorm(p[2])]);
+      }
+      if(p.length!==13||!['shared','bridge'].includes(p[5]))return null;
+      const bridge=p[5]!=='shared'&&(p[7]===1||p[7]===2);
+      return permanentCreditKey(p[8],p[9],!bridge,p[10],p[11],p[12]) || (bridge&&norm(p[8])&&creditActorNorm(p[9]) ? JSON.stringify(['legacy-cast-v1',norm(p[8]),creditActorNorm(p[9])]) : null);
+    }catch{return null;}
+  }
+  const permanentStorageKey='cage-connection-permanent-credit-confirmations-v1';
+  function permanentStorageForUser(){return permanentStorageKey+'-'+(confirmationRoom()?.uid||'offline');}
+  function readPermanentCredits(){
+    try{return new Map(JSON.parse(localStorage.getItem(permanentStorageForUser())||'[]'));}
+    catch{return new Map();}
+  }
+  function retainPermanentCredits(records){
+    const permanent=readPermanentCredits();
+    for(const [key,value] of records){
+      const stable=legacyPermanentKey(key),source=creditSource(typeof value==='string'?value:value?.source);
+      if(stable&&source&&!permanent.has(stable))permanent.set(stable,source);
+    }
+    try{localStorage.setItem(permanentStorageForUser(),JSON.stringify([...permanent]));}catch{}
+    permanentCache=permanent;permanentCacheScope=permanentStorageForUser();
+    return permanent;
+  }
+  function forgetPermanentCredit(key){
+    const stable=legacyPermanentKey(key);
+    if(!stable)return;
+    const permanent=readPermanentCredits();
+    permanent.delete(stable);
+    permanentCache=permanent;permanentCacheScope=permanentStorageForUser();
+    try{localStorage.setItem(permanentStorageForUser(),JSON.stringify([...permanent]));}catch{}
+  }
+  let permanentCache=null, permanentCacheScope=null;
+  let libraryUid=null, libraryCredits=new Map(), libraryLoaded=false;
+  function libraryRef(uid){return firebase.database().ref('castCreditLibrary').child(uid);}
+  async function loadCreditLibrary(room,records){
+    if(libraryUid!==room.uid){libraryUid=room.uid;libraryCredits=new Map();libraryLoaded=false;}
+    const uid=room.uid;
+    try{
+      const snapshot=await withFirebaseTimeout(libraryRef(uid).once('value'));
+      if(confirmationRoom()?.uid!==uid)return;
+      const saved=new Map(Object.values(snapshot.val()||{}).filter(r=>r?.key&&creditSource(r.source)).map(r=>[r.key,r.source]));
+      const retained=retainPermanentCredits(records);
+      const updates={};
+      for(const [key,source] of retained){
+        if(saved.has(key))continue;
+        const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+        const id=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+        updates[id]={key,source};
+      }
+      if(confirmationRoom()?.uid!==uid)return;
+      if(Object.keys(updates).length)await withFirebaseTimeout(libraryRef(uid).update(updates));
+      if(confirmationRoom()?.uid!==uid)return;
+      for(const record of Object.values(updates))saved.set(record.key,record.source);
+      libraryCredits=saved;libraryLoaded=true;
+    }catch{libraryLoaded=false;}
+  }
+  async function saveLibraryCredit(room,key,source){
+    const stable=legacyPermanentKey(key);
+    if(!stable)return;
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(stable));
+    const id=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+    if(confirmationRoom()?.uid!==room.uid)return;
+    if(source){await withFirebaseTimeout(libraryRef(room.uid).child(id).set({key:stable,source}));libraryCredits.set(stable,source);}
+    else {await withFirebaseTimeout(libraryRef(room.uid).child(id).remove());libraryCredits.delete(stable);}
+  }
+  function permanentSource(key){
+    if(!key)return '';
+    if(!permanentCache||permanentCacheScope!==permanentStorageForUser())permanentCache=retainPermanentCredits(readConfirmations());
+    return creditSource((libraryUid===confirmationRoom()?.uid&&libraryCredits.get(key))||permanentCache.get(key));
+  }
   let sharedRoom=null,sharedCredits=new Map(),openRequest=0,sharedStatus='';
   function sharedFor(key) {
     const room=confirmationRoom();
@@ -251,6 +344,9 @@
         if(own||!credits.has(record.key))credits.set(record.key,{source,entryId,own});
       }
     }
+    const ownCredits=new Map([...credits].filter(([,record])=>record.own));
+    retainPermanentCredits(ownCredits);
+    await loadCreditLibrary(room,ownCredits);
     return credits;
   }
   // Reuse the existing room confirmation schema and membership rules.
@@ -281,7 +377,9 @@
     const context=automaticRoomContext();
     if(!context)return null;
     const credits=await context.credits;
-    return confirmationRoom()?.ref===context.room.ref ? credits?.get(automaticCreditKey(credit,link,slot))?.source||null : null;
+    if(confirmationRoom()?.ref!==context.room.ref)return null;
+    const stable=permanentCreditKey(credit.title,credit.actor,link?.type==='shared'||slot===0||slot===3,link?.bridgeProductionId,credit.type,credit.year);
+    return credits?.get(automaticCreditKey(credit,link,slot))?.source||permanentSource(stable?.replace('permanent-cast-v1','automatic-permanent-v1'))||null;
   };
   window.ccRefereeSaveSharedCredit=async (credit,source,isCurrent,link,slot)=>{
     const context=automaticRoomContext();
@@ -295,6 +393,10 @@
     if(confirmationRoom()?.ref!==context.room.ref||!isCurrent())return false;
     await withFirebaseTimeout(context.room.ref.child('qcCreditConfirmations').child(context.room.uid).child(entryId).set({key,source}));
     credits.set(key,{source,entryId,own:true});
+    const stable=permanentCreditKey(credit.title,credit.actor,link?.type==='shared'||slot===0||slot===3,link?.bridgeProductionId,credit.type,credit.year);
+    const libraryKey=stable?stable.replace('permanent-cast-v1','automatic-permanent-v1'):key;
+    retainPermanentCredits([[libraryKey,source]]);
+    try{await saveLibraryCredit(context.room,libraryKey,source);}catch{libraryLoaded=false;}
     return true;
   };
   window.ccRefreshRoomEvidence=async ()=>{
@@ -318,7 +420,8 @@
     if(!a||!b)return false;
     const key=JSON.stringify([link.id,link.aId,link.bId,a,b,link.type,link.editVersion??0,slot,
       credit.title,credit.actor,link.bridgeProductionId??null,link.bridgeMediaType??null,link.bridgeYear??null]);
-    return !!(sharedFor(key)?.source||creditSource(readConfirmations().get(key)));
+    const stable=legacyPermanentKey(key);
+    return !!(sharedFor(key)?.source||creditSource(readConfirmations().get(key))||(stable?.startsWith('["permanent-cast-v1"')&&permanentSource(stable)));
   };
   async function openQc() {
     window.ccRefereeObserveBoard?.();
@@ -935,12 +1038,16 @@
         // to its exact saved appearance so ambiguous titles cannot share one.
         const key=JSON.stringify([c.id,c.aId,c.bId,a,b,c.type,c.editVersion??0,slot,
           x.production,x.actor,c.bridgeProductionId??null,c.bridgeMediaType??null,c.bridgeYear??null]);
+        const stable=legacyPermanentKey(key);
+        const retained=stable?.startsWith('["permanent-cast-v1"')?permanentSource(stable):'';
+        const previousSource=permanentSource(JSON.stringify(['legacy-cast-v1',norm(x.production),creditActorNorm(x.actor)]));
+        if(previousSource)result.previousSource=previousSource;
         const hold=creditNeedsReview(x.production,x.actor);
         if(hold){
           const shared=sharedFor(key);
-          const source=shared?.source||creditSource(confirmations.get(key));
+          const source=shared?.source||creditSource(confirmations.get(key))||retained;
           if(source && source!==hold.source)return {...result,key,source,shared,status:'confirmed',
-            detail:shared?'Manually confirmed · Shared in this room':'Manually confirmed · This browser'};
+            detail:shared?'Manually confirmed · Shared in this room':retained===source?'Manually confirmed · Saved credit library':'Manually confirmed · This browser'};
           return {...result,key,status:'review',detail:hold.detail,reviewSource:hold.source};
         }
         const year=isBridgeCredit ? c.bridgeYear : byId.get(String(slot === 0 ? c.aId : c.bId))?.year;
@@ -957,7 +1064,8 @@
           year:isBridgeCredit?c.bridgeYear:byId.get(String(slot===0?c.aId:c.bId))?.year,
           type:isBridgeCredit?c.bridgeMediaType:undefined};
         const automatic=sharedFor(automaticCreditKey(credit,c,slot));
-        if(automatic?.source)return {...result,status:'confirmed',source:automatic.source,published:true,detail:'Automatically confirmed · Shared in this room'};
+        const savedAutomatic=stable?.startsWith('["permanent-cast-v1"')?permanentSource(stable.replace('permanent-cast-v1','automatic-permanent-v1')):'';
+        if(automatic?.source||savedAutomatic)return {...result,status:'confirmed',source:automatic?.source||savedAutomatic,published:true,detail:automatic?.source?'Automatically confirmed · Shared in this room':'Automatically confirmed · Saved credit library'};
         const live = window.ccRefereeLiveCredit?.(c,slot,x.production,x.actor);
         if (live?.source) return {...result,status:'confirmed',source:live.source,
           published:true,detail:'Matched by the referee’s live cast lookup'};
@@ -965,9 +1073,9 @@
           result.detail += ' · The live lookup could not confirm this credit.';
         }
         const shared=sharedFor(key);
-        const source=shared?.source||creditSource(confirmations.get(key));
+        const source=shared?.source||creditSource(confirmations.get(key))||retained;
         return source ? {...result,key,source,shared,status:'confirmed',
-          detail:shared?'Manually confirmed · Shared in this room':'Manually confirmed · This browser'} : {...result,key};
+          detail:shared?'Manually confirmed · Shared in this room':retained===source?'Manually confirmed · Saved credit library':'Manually confirmed · This browser'} : {...result,key};
       });
       if(inspected.some(x=>norm(x.actor)==='nicolas cage'))
         inspected.push({production:'Game rule',actor:'Nicolas Cage',status:'review',detail:'Cage cannot be used as the connector actor'});
@@ -1004,6 +1112,8 @@
       '<a href="'+esc(check.source)+'" target="_blank" rel="noopener noreferrer">Cast evidence</a></div>';
     if(check.published)return '<div class="ccqc-credit">'+detail+
       '<a href="'+esc(check.source)+'" target="_blank" rel="noopener noreferrer">Published cast source</a></div>';
+    if(check.status==='confirmed'&&check.detail.includes('Saved credit library'))return '<div class="ccqc-credit">'+detail+
+      '<a href="'+esc(check.source)+'" target="_blank" rel="noopener noreferrer">Saved source</a></div>';
     if(check.status==='confirmed')return '<div class="ccqc-credit">'+detail+
       '<a href="'+esc(check.source)+'" target="_blank" rel="noopener noreferrer">Source</a> '+
       (check.shared&&!check.shared.own?'':'<button type="button" data-qc-unconfirm="'+esc(check.key)+'">Remove confirmation</button>')+
@@ -1012,8 +1122,9 @@
     if(!check.key)return '<div class="ccqc-credit">'+detail+'</div>';
     return '<div class="ccqc-credit">'+detail+
       (check.reviewSource?'<p><a href="'+esc(check.reviewSource)+'" target="_blank" rel="noopener noreferrer">Audit evidence</a></p>':'')+
+      (check.previousSource?'<p>Previously saved source: <a href="'+esc(check.previousSource)+'" target="_blank" rel="noopener noreferrer">Review the previous evidence</a>. Confirm that it refers to this production.</p>':'')+
       '<details><summary>Confirm credit</summary><form data-qc-confirm="'+esc(check.key)+'">'+
-      '<label>Source URL<input type="url" name="source" required maxlength="2048" placeholder="https://"></label>'+
+      '<label>Source URL<input type="url" name="source" required maxlength="2048" placeholder="https://" value="'+esc(check.previousSource||'')+'"></label>'+
       '<button type="submit">'+(confirmationRoom()?'Save to room':'Save confirmation')+'</button><p role="status"></p></form></details></div>';
   }
   async function importRoomEvidence(payload) {
@@ -1041,6 +1152,8 @@
     const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
     if(!Object.keys(updates).length)return 0;
     await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
+    retainPermanentCredits(Object.values(updates).map(r=>[r.key,r.source]));
+    await loadCreditLibrary(room,new Map(Object.values(updates).map(r=>[r.key,r.source])));
     return Object.keys(updates).length;
   }
   async function importEvidenceFile(input) {
@@ -1078,6 +1191,9 @@
       if(confirmationRoom()?.ref!==room.ref)throw Error('Room changed');
       const ref=room.ref.child('qcCreditConfirmations').child(room.uid).child(entryId);
       await withFirebaseTimeout(ref.set(source?{key,source}:null));
+      if(source)retainPermanentCredits([[key,source]]);
+      else forgetPermanentCredit(key);
+      try{await saveLibraryCredit(room,key,source);}catch{libraryLoaded=false;}
     }catch{
       status.textContent='The room did not confirm the change. Reopen Verify the Entire Board to check.';
       button.disabled=false;
@@ -1113,6 +1229,8 @@
       return;
     }
     const confirmations=readConfirmations();
+    if(source)retainPermanentCredits([[key,source]]);
+    else forgetPermanentCredit(key);
     if(source)confirmations.set(key,source);
     else confirmations.delete(key);
     try {
@@ -1249,7 +1367,7 @@
     overlay.innerHTML='<section id="ccBoardQcDialog" role="dialog" aria-modal="true" aria-label="Verify the Entire Board">'+
     '<div class="ccqc-top"><h2>Verify the Entire Board</h2><button type="button" data-qc-export>Export for Independent Verification</button><button type="button" data-qc-proof>Download Board Proof</button><button type="button" data-qc-close>Close</button></div>'+
     '<div class="ccqc-stats">'+[['Connections',r.links.length],['Board movies',r.movies.length],['Chains / components',r.components.length],['Endpoints',r.ends.length]].map(a=>'<div class="ccqc-stat"><strong>'+a[1]+'</strong>'+a[0]+'</div>').join('')+'</div>'+
-    '<p class="ccqc-muted">'+(confirmationRoom()?'New confirmations are shared with players in this room. Only the player who shared a confirmation can remove it.':'Confirmations are saved in this browser.')+'</p>'+
+    '<p class="ccqc-muted">'+(confirmationRoom()?'New confirmations are shared with players in this room. Identified production credits are retained for future games. '+(libraryLoaded?'Your saved credit library is synchronized.':'Your saved credit library is currently available in this browser.')+'':'Identified production confirmations are retained in this browser for future games.')+'</p>'+
     '<p class="ccqc-verdict" role="status"><strong>'+esc(boardVerdict(r,v))+'</strong></p>'+
     (sharedStatus?'<p role="status">'+esc(sharedStatus)+'</p>':'')+
     (confirmationRoom()?'<details><summary>Import researched evidence</summary><label>Board evidence file <input type="file" accept=".json,application/json" data-qc-import></label><p role="status" data-qc-import-status></p></details>':'')+
