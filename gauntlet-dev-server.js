@@ -23,6 +23,9 @@ function createServer(data,root=__dirname){
       catch{json(response,503,{error:"No verified playable assignment was found. Try another difficulty."});}
       return;
     }
+    if((url.pathname==="/"||url.pathname==="/index.html")&&url.searchParams.get("gauntletPrototype")!=="1"){
+      response.writeHead(302,{Location:"/game-mode-preview.html"});response.end();return;
+    }
     let file,relative;
     try{
       relative=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname);
