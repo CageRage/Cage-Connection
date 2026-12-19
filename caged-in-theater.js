@@ -112,8 +112,9 @@
     if(!theater)theater=mount();
     const key=context.sharedCode||JSON.stringify([context.game.difficulty,context.game.movieIds]);
     if(gameKey!==key){gameKey=key;let saved;try{saved=JSON.parse(localStorage.getItem('caged-in-slots-v1:'+key)||'null');}catch{}slots=CagedInSlots.restoreSlots(context.game,context.board,saved);selected='';persist();}
-    else slots=CagedInSlots.restoreSlots(context.game,context.board,slots);
-    const signature=JSON.stringify([context.game,context.board.connections,context.players,context.turn]);
+    else {const restored=CagedInSlots.restoreSlots(context.game,context.board,slots);if(JSON.stringify(restored)!==JSON.stringify(slots)){slots=restored;persist();}}
+    const creditStates=window.ccBoardQcVerifyConnections?.().results.map(result=>[result.id,result.status])||[];
+    const signature=JSON.stringify([context.game,context.board.connections,context.players,context.turn,creditStates]);
     if(lastSignature!==signature){lastSignature=signature;renderBoard();}
   }};
 })();
