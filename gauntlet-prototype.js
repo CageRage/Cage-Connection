@@ -46,14 +46,16 @@
   document.head.append(quoteStyle);
   function positionQuote(){
     const quote=document.querySelector('.cage-quote-panel'),toolbar=document.getElementById('toolbar');
-    if(!quote||!toolbar)return;
+    if(!quote||!toolbar||document.body.classList.contains('ci-theater-active'))return;
     if(window.innerWidth<=1359){
-      toolbar.after(quote);quote.classList.remove('cc-below-board');quote.classList.add('cc-caged-in-top-quote');
+      if(toolbar.nextElementSibling!==quote)toolbar.after(quote);
+      quote.classList.remove('cc-below-board');quote.classList.add('cc-caged-in-top-quote');
     }else quote.classList.remove('cc-caged-in-top-quote');
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',positionQuote,{once:true});
   else positionQuote();
-  window.addEventListener('resize',positionQuote);
+  window.addEventListener('resize',()=>requestAnimationFrame(positionQuote));
+  new MutationObserver(()=>positionQuote()).observe(document.body,{childList:true,subtree:true});
   const rulesLink=document.createElement('button');
   rulesLink.type='button';rulesLink.textContent='Caged In Rules — Classic, Advanced & Expert';
   rulesLink.onclick=()=>window.open('/caged-in-rules.html','_blank','noopener');
