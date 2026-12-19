@@ -23,7 +23,9 @@
   }`;
   document.head.append(compactStyle);
   window.ccGauntletProgress=()=>true;
-  const difficulty=parameters.get("difficulty")||"classic";
+  const sharedCode=parameters.get("shared")?.toUpperCase()||"";
+  let difficulty=parameters.get("difficulty")||"classic";
+  let sharedSession=null,sharedState=null,sharedPending=false;
   const storageKey="cc-gauntlet-prototype-v1-"+difficulty;
   let game=null;
   const label=document.createElement("div");
@@ -67,11 +69,23 @@
     const button=document.querySelector(selector);
     if(button)button.style.setProperty('display','none','important');
   }
-  for(const button of document.querySelectorAll('.top-action-grid button'))if(button.textContent.trim()==='Skip')button.style.setProperty('display','none','important');
+  for(const button of document.querySelectorAll('.top-action-grid button')){
+    if(button.textContent.trim()==='Skip'){
+      if(!sharedCode)button.style.setProperty('display','none','important');
+      else button.onclick=()=>void sharedAction('skip',{});
+    }
+    if(sharedCode&&button.textContent.trim()==='Bonus')button.style.setProperty('display','none','important');
+  }
+  if(sharedCode){
+    const invite=modePicker.cloneNode(false);invite.textContent='Copy invite';
+    invite.onclick=async()=>{const url=new URL('/game-mode-preview.html?join='+encodeURIComponent(sharedCode),location.origin);try{await navigator.clipboard.writeText(url.href);setStatus('Shared test invite copied.');}catch{setStatus('Shared test room '+sharedCode);}};
+    brand?.append(invite);
+  }
   const reset=document.getElementById("mainStartFreshButton");
   if(reset){
-    reset.textContent="New Puzzle";
+    reset.textContent=sharedCode?'Game modes':'New Puzzle';
     reset.onclick=()=>{
+      if(sharedCode){location.href='/game-mode-preview.html';return;}
       if(getBoardData().connections.length&&!confirm("Start a new Gauntlet? Your current prototype puzzle will be replaced."))return;
       localStorage.removeItem(storageKey);
       location.reload();
@@ -90,6 +104,7 @@
     if(!game)return true;
     const result=structure();
     label.textContent="The Cage Gauntlet\n"+difficulty[0].toUpperCase()+difficulty.slice(1)+" · "+result.connections+"/"+result.target;
+    if(sharedState)label.textContent+='\nRoom '+sharedCode+' · '+(sharedState.players.length<2?'Waiting for player 2':sharedState.players[sharedState.turn]?.name+"'s turn");
     if(result.complete)label.textContent+=" · Complete chain; verify cast credits";
     orderButton.hidden=game.difficulty==="classic";
     if(orderButton.hidden)orderButton.style.display="none";else orderButton.style.display="block";
@@ -99,18 +114,65 @@
   window.ccGauntletStructuralAssessment=structure;
   window.ccGauntletCheckBeforeSave=(first,second)=>{
     if(!game)return "Wait for the assigned movies to load.";
+    if(sharedCode&&(sharedPending||!sharedState||sharedState.players.length<2||sharedState.turn!==sharedSession.seat))return "Wait for your turn in the shared test.";
     const proposed=boardForRules();
     proposed.connections.push({aId:first.name,bId:second.name});
     const result=CageGauntletRules.assessGauntlet(game,proposed);
     return result.valid?"":result.problems[0];
   };
   const save=()=>{
-    if(game)localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0)}));
+    if(game&&!sharedCode)localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0)}));
   };
   window.saveBoard=save;
   window.saveTwoPlayerState=save;
+  async function sharedRequest(action,input){
+    const headers={'Content-Type':'application/json',Authorization:'Bearer '+sharedSession.token};
+    const options=input?{method:'POST',headers,body:JSON.stringify({code:sharedCode,revision:sharedState?.revision,...input})}:{headers,cache:'no-store'};
+    const endpoint='/gauntlet/shared/'+action+(input?'':'?code='+encodeURIComponent(sharedCode));
+    const response=await fetch(endpoint,options);
+    const payload=await response.json();
+    if(!response.ok)throw Error(payload.error||'Shared test action failed.');
+    return payload;
+  }
+  function applyShared(result){
+    if(sharedState&&result.state.revision<=sharedState.revision)return;
+    sharedState=result.state;game=CageGameConfig.normalize(sharedState.game);difficulty=game.difficulty;
+    players=sharedState.players.map(p=>({name:p.name,score:p.score}));
+    currentPlayerIndex=sharedState.turn;
+    loadBoardFromData(sharedState.board);
+    updateScoreDisplay();progress();
+    const badge=document.getElementById('onlineStatusBadge');if(badge)badge.textContent=sharedCode;
+  }
+  async function refreshShared(){
+    if(sharedPending)return;
+    try{applyShared(await sharedRequest('state'));}
+    catch(error){setStatus(error.message);}
+  }
+  async function sharedAction(action,input){
+    if(sharedPending)return false;
+    sharedPending=true;
+    try{const result=await sharedRequest(action,input);applyShared(result);setStatus('Shared board saved.');return true;}
+    catch(error){setStatus(error.message);return false;}
+    finally{sharedPending=false;void refreshShared();}
+  }
+  if(sharedCode){
+    window.ccGauntletSharedRevision=()=>sharedState?.revision;
+    window.ccGauntletCommitShared=async(first,second,result,revision)=>{
+      const type=result.type==='SHARED'?'shared':'bridge';
+      return sharedAction('play',{revision,aId:first.id,bId:second.id,type,sharedActor:result.sharedActor,bridgeTitle:result.bridgeTitle,leftActor:result.leftActor,rightActor:result.rightActor});
+    };
+    window.ccGauntletRemoveShared=(connectionId,wrong)=>sharedAction('remove',{connectionId,wrong:!!wrong});
+  }
   async function begin(){
     loadBoardFromData({nodes:[],connections:[]});
+    if(sharedCode){
+      try{sharedSession=JSON.parse(localStorage.getItem('cc-gauntlet-shared-session-'+sharedCode)||'null');}catch{}
+      if(!sharedSession?.token){location.href='/game-mode-preview.html?join='+encodeURIComponent(sharedCode);return;}
+      applyShared(await sharedRequest('state'));
+      setStatus('Shared test room '+sharedCode+'. Invite another player using the room code.');
+      setInterval(refreshShared,1500);
+      return;
+    }
     let saved;
     try{saved=JSON.parse(localStorage.getItem(storageKey)||"null");}catch{}
     if(saved){
