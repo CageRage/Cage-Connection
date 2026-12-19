@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const {generateGauntlet}=require("./gauntlet-generator");
 const {normalize}=require("./game-config");
 const movies=Array.from({length:12},(_,i)=>"movie-"+i);
-const edges=movies.slice(0,10).map((a,i)=>({a,b:movies[(i+1)%10],verified:true}));
+const edges=movies.slice(0,10).map((a,i)=>({a,b:movies[(i+1)%10],aActor:"actor-"+i,bActor:"actor-"+i,verified:true}));
 for(const difficulty of ["classic","advanced","expert"]) {
  const created=normalize(generateGauntlet({movies,edges,difficulty,random:()=>0.5}));
  assert.equal(new Set(created.movieIds).size,10);
@@ -13,4 +13,5 @@ for(const difficulty of ["classic","advanced","expert"]) {
 }
 assert.throws(()=>generateGauntlet({movies,edges:edges.slice(0,9),difficulty:"expert",random:()=>0.5}),/No verified playable assignment/);
 assert.throws(()=>generateGauntlet({movies,edges:edges.map(e=>({...e,verified:false})),difficulty:"classic",random:()=>0.5}),/No verified playable assignment/);
+assert.throws(()=>generateGauntlet({movies,edges:edges.map(e=>({...e,aActor:"Same Actor",bActor:"Same Actor"})),difficulty:"classic",random:()=>0.5}),/No verified playable assignment/);
 console.log("Gauntlet assignment and hidden-solvability tests passed.");
