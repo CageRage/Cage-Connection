@@ -90,6 +90,9 @@
       const linkKey=lid||'#'+i;
       endpointsByLink.set(linkKey,[a.name,b.name]);
       if(c.type==='shared'){
+        if(typeof window.ccSequelMatch==='function' && window.ccSequelMatch(a.name,b.name,c)){
+          warnings.push({title:'Tsk, tsk! Sequel match',detail:c.sharedActor+' connects '+a.name+' and '+b.name+'. Perfectly legal, of course.',targets:[a.name,b.name]});
+        }
         recordActor(a.name,c.sharedActor,linkKey);recordActor(b.name,c.sharedActor,linkKey);
         if(!norm(c.sharedActor))addIssue('Missing shared actor',a.name+' ↔ '+b.name+' has an empty actor field.',[a.name,b.name]);
       }else{
