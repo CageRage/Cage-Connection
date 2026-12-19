@@ -17,11 +17,15 @@
    body.cc-gauntlet-prototype #toolbar .toolbar-actions-row{width:100%!important;height:auto!important;min-height:0!important;padding:0!important}
    body.cc-gauntlet-prototype #toolbar .top-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:4px!important;height:auto!important;min-height:0!important}
    body.cc-gauntlet-prototype #toolbar .top-action-grid>button,body.cc-gauntlet-prototype #toolbar .top-action-grid>details{grid-column:auto!important;grid-row:auto!important;min-height:50px!important;height:auto!important}
-   body.cc-gauntlet-prototype #toolbar .top-utility-row .utility-text-row{display:flex!important;justify-content:center!important;align-items:center!important;gap:14px!important;flex-wrap:wrap!important;padding:4px!important}
-   body.cc-gauntlet-prototype #toolbar .top-utility-row .utility-text-row .utility-text-action{font-size:15px!important;min-height:36px!important}
-   body.cc-gauntlet-prototype .utility-text-field{display:none!important}
+   body.cc-gauntlet-prototype #toolbar .toolbar-actions-row .top-utility-row,body.cc-gauntlet-prototype #toolbar .top-utility-row{display:none!important}
+   body.cc-gauntlet-prototype .cc-gauntlet-mobile-arrange{display:block!important}
+   body.cc-gauntlet-prototype #toolbar .utility-text-field{display:none!important}
   }`;
   document.head.append(compactStyle);
+  const phoneArrange=document.createElement('button');
+  phoneArrange.type='button';phoneArrange.className='cc-gauntlet-nav cc-gauntlet-mobile-arrange';
+  phoneArrange.textContent='Arrange board';phoneArrange.style.display='none';
+  phoneArrange.onclick=()=>document.getElementById('arrangeExistingBoardBtn')?.click();
   window.ccGauntletProgress=()=>true;
   const sharedCode=parameters.get("shared")?.toUpperCase()||"";
   let difficulty=parameters.get("difficulty")||"classic";
@@ -81,6 +85,7 @@
     invite.onclick=async()=>{const url=new URL('/game-mode-preview.html?join='+encodeURIComponent(sharedCode),location.origin);try{await navigator.clipboard.writeText(url.href);setStatus('Shared test invite copied.');}catch{setStatus('Shared test room '+sharedCode);}};
     brand?.append(invite);
   }
+  brand?.append(phoneArrange);
   const reset=document.getElementById("mainStartFreshButton");
   if(reset){
     reset.textContent=sharedCode?'Game modes':'New Puzzle';
@@ -136,10 +141,13 @@
   }
   function applyShared(result){
     if(sharedState&&result.state.revision<=sharedState.revision)return;
+    const priorPositions=new Map(getBoardData().nodes.map(node=>[String(node.id),{x:node.x,y:node.y}]));
     sharedState=result.state;game=CageGameConfig.normalize(sharedState.game);difficulty=game.difficulty;
     players=sharedState.players.map(p=>({name:p.name,score:p.score}));
     currentPlayerIndex=sharedState.turn;
-    loadBoardFromData(sharedState.board);
+    const phone=window.matchMedia('(max-width:600px)').matches;
+    const localBoard={...sharedState.board,nodes:sharedState.board.nodes.map((node,i)=>({...node,...(priorPositions.get(String(node.id))||(phone?{x:12+(i%3)*118,y:12+Math.floor(i/3)*118}:{}))}))};
+    loadBoardFromData(localBoard);
     updateScoreDisplay();progress();
     const badge=document.getElementById('onlineStatusBadge');if(badge)badge.textContent=sharedCode;
   }
@@ -186,7 +194,8 @@
       const payload=await response.json();
       if(!response.ok)throw Error(payload.error||"No playable puzzle is available.");
       game=CageGameConfig.normalize(payload);
-      saved={game,score:0,board:{nodes:game.movieIds.map((name,index)=>({id:crypto.randomUUID(),name,x:100+(index%5)*180,y:100+Math.floor(index/5)*180})),connections:[]}};
+      const phone=window.matchMedia('(max-width:600px)').matches;
+      saved={game,score:0,board:{nodes:game.movieIds.map((name,index)=>({id:crypto.randomUUID(),name,x:phone?12+(index%3)*118:100+(index%5)*180,y:phone?12+Math.floor(index/3)*118:100+Math.floor(index/5)*180})),connections:[]}};
     }
     players=[{name:"You",score:Number(saved.score||0)}];
     currentPlayerIndex=0;
