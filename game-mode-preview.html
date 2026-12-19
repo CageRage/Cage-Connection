@@ -45,18 +45,18 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
       <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>The Cage Gauntlet</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
       <button class="choice" disabled><strong>The Challenge Deck</strong><span>Coming Soon</span></button>
     </div>
-    <footer><button id="joinShared">Join shared test</button><button id="next">Choose Difficulty</button></footer>
+    <footer><button id="joinShared">Join or resume shared game</button><button id="next">Choose Difficulty</button></footer>
   </section>
   <section id="difficultyStep" hidden>
     <h2 id="selectedMode"></h2>
     <label for="difficulty">Difficulty</label>
     <select id="difficulty"></select>
     <p id="difficultyDescription" aria-live="polite"></p>
-    <div id="gauntletFormat" hidden><label for="playFormat">Play format</label><select id="playFormat"><option value="solo">Single player</option><option value="shared">Shared board test (two players)</option></select><label for="hostName" id="hostNameLabel" hidden>Your name<input id="hostName" maxlength="24" style="display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"></label></div><p id="startError" role="status"></p>
+    <div id="gauntletFormat" hidden><label for="playFormat">Play format</label><select id="playFormat"><option value="solo">Single player</option><option value="shared">Shared board (two players)</option></select><label for="hostName" id="hostNameLabel" hidden>Your name<input id="hostName" maxlength="24" style="display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"></label></div><p id="startError" role="status"></p>
     <footer><button id="back">Back</button><button id="preview">Start Gauntlet</button></footer>
-    <p class="notice">Development preview. Shared test games are temporary and use an isolated board.</p>
+    <p class="notice">Private preview. Shared games save automatically, including the assigned movies, verified links, scores and turn.</p>
   </section>
-  <section id="joinStep" hidden><h2>Join a shared test</h2><label for="joinCode">Room code</label><input id="joinCode" maxlength="6" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="joinName">Your name</label><input id="joinName" maxlength="24" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><p id="joinError" role="status"></p><label for="resumeSeat">Resume as</label><select id="resumeSeat"><option value="0">Host</option><option value="1">Player 2</option></select><footer><button id="joinBack">Back</button><button id="resumeShared">Resume saved test</button><button id="joinStart">Join game</button></footer></section>
+  <section id="joinStep" hidden><h2>Join or resume a shared game</h2><label for="savedRooms">Saved games on this device</label><select id="savedRooms"><option value="">Choose a saved game</option></select><label for="joinCode">Room code</label><input id="joinCode" maxlength="6" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="joinName">Your name</label><input id="joinName" maxlength="24" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><p id="joinError" role="status"></p><label for="resumeToken">Private recovery code (only needed on a different device)</label><input id="resumeToken" type="password" maxlength="64" autocomplete="off" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="resumeSeat">Resume as</label><select id="resumeSeat"><option value="0">Host</option><option value="1">Player 2</option></select><footer><button id="joinBack">Back</button><button id="resumeShared">Resume saved game</button><button id="joinStart">Join game</button></footer></section>
 </dialog>
 <script src="game-config.js"></script>
 <script>
@@ -70,12 +70,58 @@ const format=document.getElementById('playFormat');
 function showModes(){choose.hidden=false;level.hidden=true;join.hidden=true;}
 function sharedFormat(){document.getElementById('hostNameLabel').hidden=format.value!=='shared';}
 format.onchange=sharedFormat;
-function enterShared(result){const key='cc-gauntlet-shared-session-'+result.state.code;const saved=JSON.stringify({token:result.token,seat:result.seat});sessionStorage.setItem(key,saved);localStorage.setItem(key+'-'+result.seat,saved);location.href='/?gauntletPrototype=1&shared='+encodeURIComponent(result.state.code);}
-async function requestShared(action,input){const response=await fetch('/gauntlet/shared/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});const result=await response.json();if(!response.ok)throw Error(result.error);return result;}
-document.getElementById('joinShared').onclick=()=>{choose.hidden=true;level.hidden=true;join.hidden=false;document.getElementById('joinCode').focus();};
+const tokenKey=code=>'cc-gauntlet-shared-session-'+code;
+function newSeatToken(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');}
+function pendingToken(key){let token=localStorage.getItem(key);if(!token){token=newSeatToken();localStorage.setItem(key,token);}return token;}
+function enterShared(result,token=result.token){
+  const key=tokenKey(result.state.code);
+  const saved=JSON.stringify({token,seat:result.seat,name:result.state.players[result.seat]?.name,difficulty:result.state.game.difficulty});
+  sessionStorage.setItem(key,saved);localStorage.setItem(key+'-'+result.seat,saved);
+  location.href='/?gauntletPrototype=1&shared='+encodeURIComponent(result.state.code);
+}
+async function requestShared(action,input){
+  const options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)};
+  let response;
+  try{response=await fetch('/gauntlet/shared/'+action,options);}catch{response=await fetch('/gauntlet/shared/'+action,options);}
+  const result=await response.json();
+  if(!response.ok){const error=Error(result.error||'The saved game could not be loaded.');error.status=response.status;throw error;}
+  return result;
+}
+function populateSavedRooms(){
+  const list=document.getElementById('savedRooms');list.replaceChildren(new Option('Choose a saved game',''));
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i),match=key?.match(/^cc-gauntlet-shared-session-([A-F0-9]{6})-([01])$/);
+    if(!match)continue;
+    try{const saved=JSON.parse(localStorage.getItem(key));if(!saved.token)continue;list.add(new Option(match[1]+' · '+(saved.difficulty||'Gauntlet')+' · '+(saved.name||('Player '+(Number(match[2])+1))),match[1]+'-'+match[2]));}catch{}
+  }
+}
+document.getElementById('savedRooms').onchange=event=>{
+  if(!event.target.value)return;
+  const [code,seat]=event.target.value.split('-');
+  document.getElementById('joinCode').value=code;document.getElementById('resumeSeat').value=seat;document.getElementById('resumeToken').value='';
+};
+document.getElementById('joinShared').onclick=()=>{choose.hidden=true;level.hidden=true;join.hidden=false;populateSavedRooms();document.getElementById('joinCode').focus();};
 document.getElementById('joinBack').onclick=showModes;
-document.getElementById('resumeShared').onclick=()=>{const code=document.getElementById('joinCode').value.trim().toUpperCase(),key='cc-gauntlet-shared-session-'+code;const saved=localStorage.getItem(key+'-'+document.getElementById('resumeSeat').value);if(!saved){document.getElementById('joinError').textContent='No saved session for that seat on this browser.';return;}sessionStorage.setItem(key,saved);location.href='/?gauntletPrototype=1&shared='+encodeURIComponent(code);};
-document.getElementById('joinStart').onclick=async()=>{const button=document.getElementById('joinStart');button.disabled=true;try{const code=document.getElementById('joinCode').value.trim().toUpperCase();const saved=sessionStorage.getItem('cc-gauntlet-shared-session-'+code);if(saved){location.href='/?gauntletPrototype=1&shared='+encodeURIComponent(code);return;}enterShared(await requestShared('join',{code,name:document.getElementById('joinName').value}));}catch(error){document.getElementById('joinError').textContent=error.message;}finally{button.disabled=false;}};
+document.getElementById('resumeShared').onclick=async()=>{
+  const button=document.getElementById('resumeShared');button.disabled=true;
+  const code=document.getElementById('joinCode').value.trim().toUpperCase(),key=tokenKey(code);
+  try{
+    const saved=JSON.parse(localStorage.getItem(key+'-'+document.getElementById('resumeSeat').value)||'null');
+    const token=document.getElementById('resumeToken').value.trim()||saved?.token;
+    if(!token)throw Error('Choose a saved game or enter your private recovery code.');
+    const result=await requestShared('state',{code,sessionToken:token});enterShared(result,token);
+  }catch(error){document.getElementById('joinError').textContent=error.message;}finally{button.disabled=false;}
+};
+document.getElementById('joinStart').onclick=async()=>{
+  const button=document.getElementById('joinStart');button.disabled=true;
+  const code=document.getElementById('joinCode').value.trim().toUpperCase(),pending='cc-gauntlet-pending-join-'+code;
+  try{
+    const saved=sessionStorage.getItem(tokenKey(code));
+    if(saved){location.href='/?gauntletPrototype=1&shared='+encodeURIComponent(code);return;}
+    const token=pendingToken(pending),result=await requestShared('join',{code,name:document.getElementById('joinName').value,seatToken:token});
+    localStorage.removeItem(pending);enterShared(result,token);
+  }catch(error){document.getElementById('joinError').textContent=error.message;}finally{button.disabled=false;}
+};
 function open(){showModes();picker.showModal();}
 document.getElementById('title').onclick=open;
 document.getElementById('newGame').onclick=open;
@@ -98,8 +144,9 @@ document.getElementById('preview').onclick=async()=>{
   if(selected==='gauntlet'){
     if(format.value==='shared'){
       const button=document.getElementById('preview');button.disabled=true;
-      try{enterShared(await requestShared('create',{difficulty:select.value,name:document.getElementById('hostName').value}));}
-      catch(error){document.getElementById('startError').textContent=error.message;}
+      const pending='cc-gauntlet-pending-host-'+select.value;
+      try{const token=pendingToken(pending),result=await requestShared('create',{difficulty:select.value,name:document.getElementById('hostName').value,seatToken:token});localStorage.removeItem(pending);enterShared(result,token);}
+      catch(error){if(error.status===409)localStorage.removeItem(pending);document.getElementById('startError').textContent=error.message;}
       finally{button.disabled=false;}
       return;
     }
@@ -109,7 +156,7 @@ document.getElementById('preview').onclick=async()=>{
   location.href='https://cagerage.github.io/Cage-Connection/';
 };
 const invited=new URLSearchParams(location.search).get('join');
-if(invited){picker.showModal();choose.hidden=true;level.hidden=true;join.hidden=false;document.getElementById('joinCode').value=invited.toUpperCase();}
+if(invited){picker.showModal();choose.hidden=true;level.hidden=true;join.hidden=false;populateSavedRooms();document.getElementById('joinCode').value=invited.toUpperCase();}
 </script>
 </body>
 </html>
