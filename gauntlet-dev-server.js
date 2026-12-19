@@ -4,17 +4,38 @@ const http=require("node:http"), fs=require("node:fs"), path=require("node:path"
 const {generateGauntlet}=require("./gauntlet-generator");
 const {buildGauntletEdges}=require("./gauntlet-evidence");
 const {rules}=require("./game-config");
+const {createSharedGauntlet}=require("./gauntlet-shared");
 const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",".svg":"image/svg+xml",".json":"application/json",".txt":"text/plain; charset=utf-8",".webmanifest":"application/manifest+json"};
 function createServer(data,root=__dirname){
   const {movies,credits}=data;
   const edges=buildGauntletEdges(data);
+  const shared=createSharedGauntlet({movies,edges});
   const directory=fs.realpathSync(root);
   function json(response,status,value){
     response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});
     response.end(JSON.stringify(value));
   }
-  return http.createServer((request,response)=>{
+  return http.createServer(async (request,response)=>{
     const url=new URL(request.url,"http://localhost");
+    if(url.pathname.startsWith("/gauntlet/shared/")){
+      try{
+        const action=url.pathname.slice("/gauntlet/shared/".length);
+        const token=String(request.headers.authorization||"").replace(/^Bearer /,"");
+        if(action==="state"&&request.method==="GET"){json(response,200,shared.get(url.searchParams.get("code"),token));return;}
+        if(request.method!=="POST"){json(response,405,{error:"Method unavailable."});return;}
+        let body="";for await(const chunk of request){body+=chunk;if(body.length>8192){json(response,413,{error:"Request too large."});return;}}
+        const input=JSON.parse(body||"{}");
+        let result;
+        if(action==="create"){if(!Object.hasOwn(rules.gauntlet,input.difficulty))throw Object.assign(Error("Choose a difficulty."),{status:400});result=shared.create(input.difficulty,input.name);}
+        else if(action==="join")result=shared.join(input.code,input.name);
+        else if(action==="play")result=shared.play(input.code,token,input);
+        else if(action==="skip")result=shared.skip(input.code,token,input);
+        else if(action==="remove")result=shared.remove(input.code,token,input);
+        else throw Object.assign(Error("Unknown shared game action."),{status:404});
+        json(response,200,result);
+      }catch(error){json(response,error.status||400,{error:error.message||"Could not complete the action."});}
+      return;
+    }
     if(request.method!=="GET"){json(response,405,{error:"Method unavailable."});return;}
     if(url.pathname==="/gauntlet/assignment"){
       const difficulty=url.searchParams.get("difficulty")||"classic";
@@ -29,7 +50,7 @@ function createServer(data,root=__dirname){
     let file,relative;
     try{
       relative=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname);
-      if(relative.split("/").some(part=>part.startsWith("."))||relative.includes("private-source")||relative.includes("gauntlet-generator")||relative.includes("gauntlet-evidence")||relative.includes("gauntlet-dev-server"))throw Error("private");
+      if(relative.split("/").some(part=>part.startsWith("."))||relative.includes("private-source")||relative.includes("gauntlet-generator")||relative.includes("gauntlet-evidence")||relative.includes("gauntlet-dev-server")||relative.includes("gauntlet-shared")||relative.includes("update-"))throw Error("private");
       file=fs.realpathSync(path.join(directory,relative));
       if(!file.startsWith(directory+path.sep)||!fs.statSync(file).isFile()||!TYPES[path.extname(file)])throw Error("not found");
     }catch{
