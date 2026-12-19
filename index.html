@@ -4339,7 +4339,7 @@ body[data-card-size="compact"] #surface .node::before {
     onclick="confirmGameSms('onlineCreate')">Verify and Enable Texts</button>
 </div>
 
-<p style="font-size:11px;color:#e8c874">SMS verification enabled for authorized testing only.</p>
+<p style="font-size:11px;color:#e8c874">Optional text alerts require a verified US mobile number.</p>
           <button type="button" class="online-primary" onclick="createRemoteGame()">Create Game</button>
           <button type="button" onclick="createRemoteGame(true)">Play Solo</button>
         </section>
@@ -4357,7 +4357,7 @@ body[data-card-size="compact"] #surface .node::before {
           <label for="onlineJoinPhone">Mobile number (optional)</label>
           <input id="onlineJoinPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="For turn notifications" />
 <label style="display:block;font-size:12px;line-height:1.5;margin:8px 0"><input id="onlineJoinSmsConsent" type="checkbox" /> I agree to receive automated Cage Connection text notifications when it is my turn, when my connection is challenged, or when a turn is skipped in this game. Message and data rates may apply. Frequency varies. Reply STOP to opt out or HELP for help.</label>
-<p style="font-size:11px;color:#e8c874">SMS verification enabled for authorized testing only.</p>
+<p style="font-size:11px;color:#e8c874">Optional text alerts require a verified US mobile number.</p>
           <div id="onlineJoinSmsVerifyPanel" hidden>
   <label for="onlineJoinSmsCode">Text verification code</label>
   <input id="onlineJoinSmsCode" type="text" inputmode="numeric"
@@ -4461,7 +4461,7 @@ body[data-card-size="compact"] #surface .node::before {
       <p style="font-size:12px;color:#e8c874;margin:8px 0">Multiplayer build: P1-GUARD-TEST • Invite links open this exact version</p>
       <div id="onlineMessage" class="online-message" aria-live="polite">Create a room, join one, or resume a saved game. Remote games autosave continuously.</div>
       <div style="margin-top:8px;color:#8f8b82;font-size:11px;line-height:1.35;">
-        Text alerts are currently limited to approved test accounts. To enable alerts on an approved account, verify your mobile number and opt in.
+        Text alerts require a verified mobile number and your consent. Availability may be limited during rollout.
       </div>
     </div>
   </div>
@@ -4736,6 +4736,7 @@ body[data-card-size="compact"] #surface .node::before {
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-check-compat.js"></script>
 <script>
 // Initialize room-switch tracking before any resume callback can run.
 let cageLastRemoteSkipNotice = undefined;
@@ -5035,6 +5036,10 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyCW9X7o1xr-hmB1Xf1vp6J77BP8FZDaanM",authDoma
             linkBtn.type = "button";
             linkBtn.className = "phone-list-link";
             linkBtn.textContent = `Connected to ${other.name}${detail ? ` — ${detail}` : ""}`;
+            if (ccSequelMatch(node.name, other.name, connection)) {
+              linkBtn.textContent += " · Tsk, tsk! Sequel match";
+              linkBtn.title = "Questionable etiquette: sequel matches are allowed.";
+            }
 
             linkBtn.addEventListener("click", e => {
               e.stopPropagation();
@@ -7850,6 +7855,7 @@ removeMovieMode = true;
 }
 
 function removeMovie(nodeObj) {
+  if(window.ccGauntletActive){setStatus('The assigned movies must stay on the board.');return;}
   if(remoteRoomRef&&connections.some(c=>(c.a.id===nodeObj.id||c.b.id===nodeObj.id)&&c.owner!==wholeCageSeat())){
     removeMovieMode=false;setStatus("Cannot remove a movie connected by another player. Ask that owner to remove their connection first.");return;
   }
@@ -9079,6 +9085,7 @@ function findMovie() {
     }
 
     function resetBoard() {
+      if(window.ccGauntletActive)return;
       wholeCageResetContext=wholeCageContext();
       document.querySelectorAll('#toolbar details[open]').forEach(menu=>menu.removeAttribute('open'));
       const error=document.getElementById('resetConfirmError');
@@ -9289,6 +9296,7 @@ function renderNode(nodeObj) {
     }
 
     function addMovieByName(name, position = null) {
+      if (window.ccGauntletActive) return null;
       if (!name || !name.trim()) return null;
 
       const cleaned = name.trim();
@@ -9485,6 +9493,7 @@ function renderNode(nodeObj) {
     const moviePickerSelectedTitles = new Set();
 
     function openMoviePicker() {
+      if (window.ccGauntletActive) return;
       if (!remoteTurnAllowed()) return;
       moviePickerSelectedTitles.clear();
       pickerOverlay.classList.remove("hidden");
@@ -10197,6 +10206,8 @@ function showConnectionDialog(first, second, draft=null, draftMessage="") {
     };
 
     const approvedByReferee = async draft => {
+      const gauntletReason=window.ccGauntletCheckBeforeSave?.(first,second,draft);
+      if(gauntletReason){connectionDialogError.textContent=gauntletReason;return false;}
       if (!window.ccRefereeCheckBeforeSave) return true;
       refereeControls.forEach(control => control.disabled = true);
       const showRefereeMessage = (title,message) => {
@@ -11703,6 +11714,7 @@ function clearFocus() {
     }
 
     function deleteNode(nodeId) {
+      if(window.ccGauntletActive)return;
       const idx = nodes.findIndex(n => n.id === nodeId);
       if (idx === -1) return;
 
@@ -12016,6 +12028,7 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
       }, 5000);
     }
     function cageEvaluateBoardMilestones() {
+      if(window.ccGauntletProgress?.())return;
       const scope = cageMilestoneScope();
       if (scope !== cageMilestoneLastScope) {
         cageMilestoneLastScope = scope;
@@ -12057,7 +12070,24 @@ async function deleteConnection(connectionId, silent = false, breakMessage = "Co
       cageClosedLoopAchieved = closedLoop;
       if (justClosedLoop) {
         const dialog = document.getElementById('fullCageWinCelebration');
-        if (dialog && !dialog.open) dialog.showModal();
+        if (dialog && !dialog.open) {
+          let assessment;
+          try { assessment = window.ccBoardQcWinAssessment?.(); } catch {}
+          const eligible = assessment?.eligible === true;
+          document.getElementById('fullCageWinTitle').textContent = eligible
+            ? 'YOU HAVE COMPLETED THE PAGE OF CAGE!' : 'FULL LOOP FOUND';
+          document.getElementById('fullCageWinMessage').textContent = assessment?.verdict || 'Cast and rule verification is still required.';
+          document.getElementById('fullCageWinNote').textContent = eligible
+            ? 'Nicolas Cage would be proud.' : 'Verify the entire board to resolve outstanding credits and rule findings.';
+          const action = document.getElementById('fullCageWinAction');
+          action.textContent = eligible ? 'The Best of Times' : 'Verify the Entire Board';
+          action.onclick = () => {
+            dialog.close();
+            if (eligible) openCageStatistics(true);
+            else if (window.ccOpenBoardQc) void window.ccOpenBoardQc();
+          };
+          dialog.showModal();
+        }
       }
       if (!cageMilestoneInitialized) {
         // Existing rooms can have a full board at first render. Do not announce historical events.
@@ -12477,6 +12507,24 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
     dialog.showModal();
   });
 }
+    // Exact film relationships avoid treating unrelated titles as sequels.
+    const ccSequelFamilies = [
+      ["The Croods", "The Croods: A New Age"],
+      ["Ghost Rider", "Ghost Rider: Spirit of Vengeance"],
+      ["National Treasure", "National Treasure: Book of Secrets"],
+      ["Spider-Man: Into the Spider-Verse", "Spider-Man: Across the Spider-Verse", "Spider-Man: Beyond the Spider-Verse"],
+      ["Lord of War", "Lords of War"]
+    ];
+    function ccSequelMatch(first, second, connection) {
+      if (connection?.type !== "shared" || !String(connection.sharedActor || "").trim()) return false;
+      const normalize = title => String(title || "").trim().toLowerCase();
+      const a = normalize(first), b = normalize(second);
+      return a !== b && ccSequelFamilies.some(family => {
+        const titles = family.map(normalize);
+        return titles.includes(a) && titles.includes(b);
+      });
+    }
+
     function ccRepeatedNonCageBridges() {
       const normProduction = value => String(value||"").normalize("NFKD")
         .replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -12538,14 +12586,15 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
         const copies = aliases.get(c.id) || [];
         // Keep the original route visible if either endpoint has no room for a copy.
         const routes = copies.length === 2 ? copies : [null, ...copies];
-        for (const alias of routes) drawConnectionRoute(c, alias, measured, etiquetteDuplicates.has(c.id));
+        const sequelMatch = ccSequelMatch(c.a.name, c.b.name, c);
+        for (const alias of routes) drawConnectionRoute(c, alias, measured, etiquetteDuplicates.has(c.id), sequelMatch);
       }
 
       applyFocusStyles();
       updateScoreDisplay();
     }
 
-    function drawConnectionRoute(c, alias, measured, repeatedBridge) {
+    function drawConnectionRoute(c, alias, measured, repeatedBridge, sequelMatch) {
       if (alias) ccRenderMovieAlias(alias,c);
       const a = alias?.replaceStart ? alias.tile : measured.get(c.a.id);
       const b = alias && !alias.replaceStart ? alias.tile : measured.get(c.b.id);
@@ -12568,8 +12617,13 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       line.setAttribute("y1", y1);
       line.setAttribute("x2", x2);
       line.setAttribute("y2", y2);
-      line.setAttribute("class", "connection-line"+(repeatedBridge?" cc-etiquette-repeat":""));
-      if (repeatedBridge) line.setAttribute("aria-label", "Questionable Etiquette: repeated "+c.bridgeTitle+" bridge production");
+      line.setAttribute("class", "connection-line"+(repeatedBridge||sequelMatch?" cc-etiquette-repeat":""));
+      if (sequelMatch) {
+        line.setAttribute("aria-label", "Tsk, tsk! Sequel match. Allowed under the rules.");
+        const tooltip = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        tooltip.textContent = "Tsk, tsk! Sequel match. Allowed under the rules.";
+        line.appendChild(tooltip);
+      } else if (repeatedBridge) line.setAttribute("aria-label", "Questionable Etiquette: repeated "+c.bridgeTitle+" bridge production");
       line.dataset.boardConnectionId = c.id;
       svg.appendChild(line);
 
@@ -12617,7 +12671,7 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       bg.setAttribute("width", labelWidth);
       bg.setAttribute("height", labelHeight);
       bg.setAttribute("rx", 3);
-      bg.setAttribute("class", "connection-label-bg"+(repeatedBridge?" cc-etiquette-repeat":""));
+      bg.setAttribute("class", "connection-label-bg"+(repeatedBridge||sequelMatch?" cc-etiquette-repeat":""));
 
       const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
       title.setAttribute("class", "connection-title");
@@ -13478,6 +13532,7 @@ async function registerGameSms(roomCode, prefix) {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const callable = firebase.app().functions("us-central1")
       .httpsCallable("requestSmsVerification");
@@ -13549,6 +13604,7 @@ async function resumePendingGameSms() {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const callable = firebase.app().functions("us-central1")
       .httpsCallable("checkPendingSmsVerification");
@@ -13644,6 +13700,7 @@ async function confirmGameSms(prefix) {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const functions = firebase.app().functions("us-central1");
 
@@ -13720,13 +13777,15 @@ async function disableGameSms() {
     await ensureRemoteAuth();
 
     const callable = firebase.app().functions("us-central1")
-      .httpsCallable("updateSmsConsent");
+      .httpsCallable("registerVerifiedSmsConsent");
 
-    await callable({
+    const response = await callable({
       roomCode: remoteRoomCode,
       enabled: false
     });
-
+    if (response.data?.status !== "ok" || response.data?.enabled !== false) {
+      throw new Error(response.data?.reason || "Opt-out was not confirmed.");
+    }
     setOnlineMessage("Text notifications have been turned off.");
   } catch (error) {
     console.error("SMS opt-out failed:", error.code || "unknown");
@@ -13736,6 +13795,23 @@ async function disableGameSms() {
   }
 }
 
+let smsAppCheckActivated = false;
+async function ensureSmsAppCheck() {
+  try {
+    const appCheck = firebase.appCheck();
+    if (!smsAppCheckActivated) {
+      appCheck.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(
+        "6LcR8kouAAAAANFFD6zKPzIjtKFxpKOsPwDW8GMZ"
+      ), false);
+      smsAppCheckActivated = true;
+    }
+    await appCheck.getToken(false);
+  } catch (error) {
+    // Existing approved testers can continue while the provider is monitored.
+    // Public verification is authorized separately by the backend.
+    console.warn("SMS app verification unavailable.", error?.code || "unknown");
+  }
+}
 function ensureRemoteAuth(){
   if (!remoteAuthReady) {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
@@ -13749,6 +13825,7 @@ function ensureRemoteAuth(){
 }
 ensureRemoteAuth().then(()=>{ startSharedCastListener(); setOnlineMessage("Anonymous player identity ready."); }).catch(error=>setOnlineMessage("Anonymous sign-in failed: "+error.message));
 function openOnlinePanel(){
+  if(window.ccGauntletActive)return;
   const e=document.getElementById("onlineOverlay");
   if(e)e.classList.remove("hidden");
   const sms=document.getElementById("onlineExistingSmsPanel");
@@ -14274,6 +14351,7 @@ async function autoResumeRemoteSession(){
 
 let hardStartFreshArmedUntil=0;
 function hardStartFresh(){
+  if(window.ccGauntletActive)return;
   const now=Date.now();
   const btn=document.getElementById("mainStartFreshButton");
 
@@ -14724,7 +14802,7 @@ refreshOnlinePanel();
 updateDockFromStatus(statusText ? statusText.textContent : "Ready.");
 // Resume only rooms explicitly opened in this test build. Wait for Firebase Auth and
 // complete local UI initialization first; never guess a player seat or create a room.
-ensureRemoteAuth().then(() => {
+if(!new URLSearchParams(location.search).has('gauntletPrototype'))ensureRemoteAuth().then(() => {
   initSkipServerClock();
   if (!remoteRoomCode) return autoResumeRemoteSession();
 }).catch(error => {
@@ -15582,7 +15660,7 @@ function openCageStatistics(final=false) {
   <h2 id="fullCageWinTitle">YOU HAVE COMPLETED THE PAGE OF CAGE!</h2>
   <p id="fullCageWinMessage">Every movie. Every actor. Every last glorious connection. You're not just a winner. You're a <strong>NATIONAL TREASURE!</strong></p>
   <p id="fullCageWinNote">Nicolas Cage would be proud. Nicolas Cage would also like to know how you did that.</p>
-  <button type="button" onclick="document.getElementById('fullCageWinCelebration').close();openCageStatistics(true)">The Best of Times</button>
+  <button type="button" id="fullCageWinAction">Verify the Entire Board</button>
   <form autocomplete="off" method="dialog"><button type="submit" autofocus>Close</button></form>
 </dialog>
 
@@ -15797,9 +15875,12 @@ body.break-connect-mode #surface > svg .connection-label-bg {
 
 
 <!-- Read-only board diagnostics: loaded after the existing game logic. -->
-<script src="board-qc.js?v=room-evidence-3" defer></script>
+<script src="board-qc.js?v=sequel-etiquette-1" defer></script>
 <script src="board-qc-online.js?v=room-evidence-3" defer></script>
-<script src="board-referee-trial.js?v=room-evidence-3" defer></script>
+<script src="board-referee-trial.js?v=verified-victory-5" defer></script>
+<script src="game-config.js" defer></script>
+<script src="gauntlet-board.js" defer></script>
+<script src="gauntlet-prototype.js" defer></script>
 
 </body>
 </html> 
