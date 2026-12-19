@@ -23,7 +23,7 @@
    body.cc-gauntlet-prototype .cc-gauntlet-nav{margin:0!important;min-height:38px!important;font-size:15px!important}
    body.cc-gauntlet-prototype #toolbar .toolbar-actions-row{width:100%!important;height:auto!important;min-height:0!important;padding:0!important}
    body.cc-gauntlet-prototype #toolbar .top-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:4px!important;height:auto!important;min-height:0!important}
-   body.cc-gauntlet-prototype #toolbar .top-action-grid>button,body.cc-gauntlet-prototype #toolbar .top-action-grid>details{grid-column:auto!important;grid-row:auto!important;min-height:50px!important;height:auto!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>button,body.cc-gauntlet-prototype #toolbar .top-action-grid>details{grid-column:auto!important;grid-row:auto!important;min-height:62px!important;height:auto!important}
    body.cc-gauntlet-prototype #toolbar .toolbar-actions-row .top-utility-row,body.cc-gauntlet-prototype #toolbar .top-utility-row{display:none!important}
    body.cc-gauntlet-prototype .cc-gauntlet-mobile-arrange{display:block!important}
    body.cc-gauntlet-prototype #toolbar .utility-text-field{display:none!important}
