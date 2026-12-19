@@ -1,5 +1,5 @@
 const test=require('node:test'), assert=require('node:assert/strict');
-const {inspectConnection,createObserver}=require('../board-referee-trial.js');
+const {inspectConnection,createObserver,checkBeforeSave}=require('../board-referee-trial.js');
 const board={nodes:[{id:1,name:'A',year:2001},{id:2,name:'B',year:2002}],connections:[]};
 const link={id:'x',aId:'1',bId:2,type:'bridge',bridgeTitle:'Bridge',bridgeYear:2003,leftActor:'Left',rightActor:'Right'};
 test('all four credits and endpoint years are checked',()=>{const calls=[];const v=inspectConnection(board,link,(...args)=>{calls.push(args);return 'https://example.com'});assert.equal(v.status,'confirmed');assert.deepEqual(calls.map(x=>x.slice(0,3)),[['A','Left',2001],['Bridge','Left',2003],['Bridge','Right',2003],['B','Right',2002]])});
@@ -203,4 +203,20 @@ test('extended search refreshes before checking and pauses when offline',async()
  const start=async()=>{click({target:{closest:()=>button}});await new Promise(r=>setImmediate(r));assert.equal(button.disabled,false)};
  await start();assert.equal(checks,0);assert.match(holder.textContent,/unavailable/);
  offline=false;await start();assert.equal(reads,2);assert.equal(checks,1);assert.match(holder.textContent,/No unresolved/);
+});
+
+
+test('pre-save referee blocks proven errors only, including independently documented individual credits',()=>{
+ const finding=(title,actor,year,type,endpoint)=>title==='A'&&actor==='Left'&&year===2001&&endpoint?{status:'incorrect',detail:'Documented missing appearance',source:'https://example.com/full-cast'}:null;
+ assert.equal(checkBeforeSave(board,link,()=>null,()=>null,finding),'Documented missing appearance');
+ assert.equal(checkBeforeSave(board,link,()=>null,()=>null,()=>null),'');
+ assert.equal(checkBeforeSave(board,{...link,leftActor:'Nicolas Cage'},()=>null,()=>null,()=>null),'Nicolas Cage cannot be the connecting actor.');
+});
+test('referee researches a new link while another cast lookup is slow, then retains both',async()=>{
+ let releaseSlow;const started=[],finished=[];
+ const observe=createObserver({check:()=>({status:'inconclusive',credits:[]}),notify:()=>{},defer:work=>work(),research:async (credits,current,scope,entry)=>{started.push(entry.id);if(entry.id==='slow')await new Promise(resolve=>releaseSlow=resolve);return [];},record:(scope,entry)=>finished.push(entry.id)});
+ observe('qa',{...board,connections:[{...link,id:'slow'},{...link,id:'fast'}]});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(started,['slow','fast']);assert.deepEqual(finished,['fast']);releaseSlow();
+ await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(finished,['fast','slow']);
 });
