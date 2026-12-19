@@ -7,8 +7,8 @@ const {rules}=require("./game-config");
 const {createSharedGauntlet}=require("./gauntlet-shared");
 const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",".svg":"image/svg+xml",".json":"application/json",".txt":"text/plain; charset=utf-8",".webmanifest":"application/manifest+json"};
 function createServer(data,root=__dirname){
-  const {movies,credits}=data;
-  const edges=buildGauntletEdges(data);
+  const {movies}=data;
+  const edges=Array.isArray(data.verifiedEdges)?data.verifiedEdges:buildGauntletEdges(data);
   const shared=createSharedGauntlet({movies,edges});
   const directory=fs.realpathSync(root);
   function json(response,status,value){
