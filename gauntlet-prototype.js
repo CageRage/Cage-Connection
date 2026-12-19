@@ -4,18 +4,38 @@
   const parameters=new URLSearchParams(location.search);
   if(parameters.get("gauntletPrototype")!=="1")return;
   window.ccGauntletActive=true;
+  document.body.classList.add('cc-gauntlet-prototype');
+  const compactStyle=document.createElement('style');
+  compactStyle.textContent=`@media(max-width:600px){
+   body.cc-gauntlet-prototype #toolbar .toolbar-title-row{width:100%!important;min-height:0!important;height:auto!important;border:0!important;padding:4px 0!important}
+   body.cc-gauntlet-prototype #toolbar .brand-lockup{width:100%!important;justify-content:center!important;padding:0!important}
+   body.cc-gauntlet-prototype #toolbar .brand-stack{display:grid!important;grid-template-columns:1fr 1fr!important;width:100%!important;max-width:none!important;gap:4px 8px!important;align-items:center!important}
+   body.cc-gauntlet-prototype #toolbar .brand-wordmark{grid-column:1;grid-row:1;text-align:center!important;font-size:18px!important}
+   body.cc-gauntlet-prototype #toolbar .brand-tagline{display:none!important}
+   body.cc-gauntlet-prototype .cc-gauntlet-label{grid-column:2;grid-row:1;margin:0!important;font-size:16px!important;max-width:none!important}
+   body.cc-gauntlet-prototype .cc-gauntlet-nav{margin:0!important;min-height:38px!important;font-size:15px!important}
+   body.cc-gauntlet-prototype #toolbar .toolbar-actions-row{width:100%!important;height:auto!important;min-height:0!important;padding:0!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:4px!important;height:auto!important;min-height:0!important}
+   body.cc-gauntlet-prototype #toolbar .top-action-grid>button,body.cc-gauntlet-prototype #toolbar .top-action-grid>details{grid-column:auto!important;grid-row:auto!important;min-height:50px!important;height:auto!important}
+   body.cc-gauntlet-prototype #toolbar .top-utility-row .utility-text-row{display:flex!important;justify-content:center!important;align-items:center!important;gap:14px!important;flex-wrap:wrap!important;padding:4px!important}
+   body.cc-gauntlet-prototype #toolbar .top-utility-row .utility-text-row .utility-text-action{font-size:15px!important;min-height:36px!important}
+   body.cc-gauntlet-prototype .utility-text-field{display:none!important}
+  }`;
+  document.head.append(compactStyle);
   window.ccGauntletProgress=()=>true;
   const difficulty=parameters.get("difficulty")||"classic";
   const storageKey="cc-gauntlet-prototype-v1-"+difficulty;
   let game=null;
   const label=document.createElement("div");
   label.style.cssText="font:600 14px/1.35 Arial,sans-serif;color:#f5cb74;margin:7px auto 0;text-align:center;white-space:pre-line;max-width:175px;letter-spacing:normal;text-transform:none";
+  label.className='cc-gauntlet-label';
   label.setAttribute("role","status");
   label.textContent="The Cage Gauntlet · Loading…";
   const brand=document.querySelector(".brand-stack");
   brand?.append(label);
   const modePicker=document.createElement("button");
   modePicker.type="button";
+  modePicker.className='cc-gauntlet-nav';
   modePicker.textContent="Game modes";
   modePicker.style.cssText="display:block;margin:7px auto;padding:6px 10px;border:1px solid #a17a37;border-radius:5px;background:#201912;color:#f5cb74;font:600 15px Arial,sans-serif";
   modePicker.onclick=()=>location.href="/game-mode-preview.html";
@@ -43,10 +63,11 @@
     list.replaceChildren(...game.movieIds.map(name=>{const li=document.createElement("li");li.textContent=name;return li;}));
     orderDialog.showModal();
   };
-  for(const selector of ['button[onclick="openMoviePicker()"]','#onlineButton','#ccExitGameButton','#mainChallengeButton','button[onclick="startRemoveMovie()"]','button[onclick="resetBoard()"]']){
+  for(const selector of ['button[onclick="openMoviePicker()"]','#onlineButton','#ccExitGameButton','#mainChallengeButton','button[onclick="openSkipModal()"]','button[onclick="openSkipConfirm()"]','button[onclick="startRemoveMovie()"]','button[onclick="resetBoard()"]']){
     const button=document.querySelector(selector);
     if(button)button.style.setProperty('display','none','important');
   }
+  for(const button of document.querySelectorAll('.top-action-grid button'))if(button.textContent.trim()==='Skip')button.style.setProperty('display','none','important');
   const reset=document.getElementById("mainStartFreshButton");
   if(reset){
     reset.textContent="New Puzzle";
