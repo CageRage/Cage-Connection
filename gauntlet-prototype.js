@@ -33,6 +33,31 @@
    body.cc-gauntlet-prototype #toolbar .utility-text-field{display:none!important}
   }`;
   document.head.append(compactStyle);
+  const quoteStyle=document.createElement('style');
+  quoteStyle.textContent=`
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote{display:flex!important;position:relative!important;align-items:center!important;gap:12px!important;width:calc(100% - 18px)!important;margin:6px 9px!important;padding:8px 10px!important;border:1px solid #9b7339!important;border-radius:7px!important;background:#211513!important;box-sizing:border-box!important;max-width:none!important;height:auto!important;min-height:0!important}
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote .cage-photo-wrap{flex:0 0 65px!important;width:65px!important;height:65px!important;overflow:hidden!important;min-width:65px!important}
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote #cageRandomPhoto{width:100%!important;height:100%!important;object-fit:cover!important}
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote blockquote{font-size:clamp(14px,3.6vw,18px)!important;line-height:1.25!important;margin:3px 0!important}
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote .cage-quote-kicker,
+    body.cc-gauntlet-prototype .cc-caged-in-top-quote .cage-quote-credit{font-size:10px!important}
+    body.cc-gauntlet-prototype #cageSmallQuoteToggle{display:none!important}
+  `;
+  document.head.append(quoteStyle);
+  function positionQuote(){
+    const quote=document.querySelector('.cage-quote-panel'),toolbar=document.getElementById('toolbar');
+    if(!quote||!toolbar)return;
+    if(window.innerWidth<=1359){
+      toolbar.after(quote);quote.classList.remove('cc-below-board');quote.classList.add('cc-caged-in-top-quote');
+    }else quote.classList.remove('cc-caged-in-top-quote');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',positionQuote,{once:true});
+  else positionQuote();
+  window.addEventListener('resize',positionQuote);
+  const rulesLink=document.createElement('button');
+  rulesLink.type='button';rulesLink.textContent='Caged In Rules — Classic, Advanced & Expert';
+  rulesLink.onclick=()=>window.open('/caged-in-rules.html','_blank','noopener');
+  const toolsMenu=document.querySelector('.tools-menu-panel');toolsMenu?.prepend(rulesLink);
   const phoneArrange=document.createElement('button');
   phoneArrange.type='button';phoneArrange.className='cc-gauntlet-nav cc-gauntlet-mobile-arrange';
   phoneArrange.textContent='Arrange board';phoneArrange.style.display='none';
