@@ -71,6 +71,19 @@ async function main(){
     assert.equal(board.players.reduce((sum,p)=>sum+p.score,0),target);
     assert(board.board.connections.every(link=>link.verifiedCreditProofs.length===2));
   }
+  const films=['The Rock',...movies.slice(1)];
+  const proofEdges=films.map((a,i)=>({a,b:films[(i+1)%10],aActor:'Actor '+i,bActor:'Actor '+i,verified:true}));
+  const refereeService=createSharedGauntlet({movies:films,edges:proofEdges,store:createCloudRoomStore(bucket)});
+  const refereeHost=await refereeService.create('classic','Host','d4'.repeat(32));
+  const refereeGuest=await refereeService.join(refereeHost.state.code,'Guest','e5'.repeat(32));
+  const refereeState=refereeGuest.state,rock=refereeState.board.nodes.find(n=>n.name==='The Rock'),other=refereeState.board.nodes.find(n=>n.name!=='The Rock');
+  const request={revision:refereeState.revision,aId:rock.id,bId:other.id,type:'shared',sharedActor:'Tom Hanks'};
+  await assert.rejects(refereeService.play(refereeState.code,refereeHost.token,request),/no acting or stunt credit/);
+  await assert.rejects(refereeService.play(refereeState.code,refereeHost.token,{...request,type:'bridge',bridgeTitle:'The Godfather',leftActor:'Tilda Swinton',rightActor:'James Caan'}),/first film role/);
+  assert.equal((await refereeService.get(refereeState.code,refereeHost.token)).state.board.connections.length,0);
+  const uncertain=await refereeService.play(refereeState.code,refereeHost.token,{...request,sharedActor:'Unresearched Actor'});
+  assert.equal(uncertain.state.board.connections.length,1);
+  assert.equal(uncertain.state.board.connections[0].verifiedCreditProofs,undefined);
   console.log('Durable multiplayer passed: restart, identical resume, hashed recovery codes, concurrent join, duplicate move retry, score and turn atomicity, owner-only break, and persistent cast source proof.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
