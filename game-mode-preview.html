@@ -43,7 +43,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <div class="choices">
       <button class="choice" data-mode="page" aria-pressed="true"><strong>The Page of Cage</strong><span>The original movie-chain game.</span></button>
       <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>Caged In</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
-      <button class="choice" disabled><strong>The Challenge Deck</strong><span>Coming Soon</span></button>
+      <button class="choice" id="challengePreview" type="button"><strong>The Challenge Deck</strong><span>Playtest the proposed challenge cards.</span></button>
     </div>
     <footer><button id="joinShared">Join or resume shared game</button><button id="next">Choose Difficulty</button></footer>
   </section>
@@ -52,6 +52,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <label for="difficulty">Difficulty</label>
     <select id="difficulty"></select>
     <p id="difficultyDescription" aria-live="polite"></p>
+    <p id="cagedRulesLink"><a href="/caged-in-rules.html" target="_blank" rel="noopener" style="color:#f3cb7a;font-size:18px">Read the complete Classic, Advanced and Expert rules</a></p>
     <div id="gauntletFormat" hidden><label for="playFormat">Play format</label><select id="playFormat"><option value="solo">Single player</option><option value="shared">Shared board (two players)</option></select><label for="hostName" id="hostNameLabel" hidden>Your name<input id="hostName" maxlength="24" style="display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"></label></div><p id="startError" role="status"></p>
     <footer><button id="back">Back</button><button id="preview">Start Caged In</button></footer>
     <p class="notice">Shared games save automatically, including the assigned movies, verified links, scores and turn.</p>
@@ -63,7 +64,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
 <script>
 const picker=document.getElementById('picker');
 const modes={page:{name:'The Page of Cage',descriptions:{classic:'Play the original rules.'}},
-  gauntlet:{name:'Caged In',descriptions:{classic:'Connect the ten movies in any order as one continuous chain.',advanced:'Connect the ten movies in the assigned order.',expert:'Follow the assigned order and close the loop.'}}};
+  gauntlet:{name:'Caged In',descriptions:{classic:'Connect all ten assigned movies in any order as one unbranched chain. Nine links.',advanced:'Follow the assigned movie order. Nine links between consecutive movies.',expert:'Follow the assigned order and connect the tenth movie back to the first. Ten links in one complete loop.'}}};
 const choose=document.getElementById('modeStep'),level=document.getElementById('difficultyStep'),select=document.getElementById('difficulty');
 let selected='page';
 const join=document.getElementById('joinStep');
@@ -127,6 +128,7 @@ function open(){showModes();picker.showModal();}
 document.getElementById('title').onclick=open;
 document.getElementById('newGame').onclick=open;
 document.getElementById('close').onclick=()=>picker.close();
+document.getElementById('challengePreview').onclick=()=>location.href='/challenge-deck.html';
 document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
   selected=button.dataset.mode;
   document.querySelectorAll('[data-mode]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
@@ -134,6 +136,7 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
 function difficultyDescription(){document.getElementById('difficultyDescription').textContent=modes[selected].descriptions[select.value];}
 document.getElementById('next').onclick=()=>{
   document.getElementById('selectedMode').textContent=modes[selected].name;
+  document.getElementById('cagedRulesLink').hidden=selected!=='gauntlet';
   select.replaceChildren(...Object.keys(CageGameConfig.rules[selected]).map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
   document.getElementById('preview').textContent=selected==='gauntlet'?'Start Caged In':'Open Page of Cage';
   document.getElementById('gauntletFormat').hidden=selected!=='gauntlet';sharedFormat();
