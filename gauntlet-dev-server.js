@@ -6,7 +6,7 @@ const {buildGauntletEdges}=require("./gauntlet-evidence");
 const {rules}=require("./game-config");
 const {createSharedGauntlet}=require("./gauntlet-shared");
 const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",".svg":"image/svg+xml",".json":"application/json",".txt":"text/plain; charset=utf-8",".webmanifest":"application/manifest+json"};
-function createServer(data,root=__dirname,{store}={}){
+function createServer(data,root=__dirname,{store,authorize,clientConfig={public:false}}={}){
   const {movies}=data;
   const edges=Array.isArray(data.verifiedEdges)?data.verifiedEdges:buildGauntletEdges(data);
   const shared=createSharedGauntlet({movies,edges,publicCredits:data.publicCredits||[],store});
@@ -17,6 +17,10 @@ function createServer(data,root=__dirname,{store}={}){
   }
   return http.createServer(async (request,response)=>{
     const url=new URL(request.url,"http://localhost");
+    if(url.pathname==="/gauntlet/client-config"&&request.method==="GET"){json(response,200,clientConfig);return;}
+    if(authorize&&url.pathname.startsWith("/gauntlet/")){
+      try{await authorize(request,url);}catch(error){json(response,error.status||401,{error:error.status?error.message:"Player verification failed."});return;}
+    }
     if(url.pathname==="/gauntlet/proof"){
       if(request.method!=="POST"){json(response,405,{error:"Method unavailable."});return;}
       try{let body="";for await(const chunk of request){body+=chunk;if(body.length>8192){json(response,413,{error:"Request too large."});return;}}
