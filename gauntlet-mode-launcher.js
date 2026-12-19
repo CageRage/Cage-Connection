@@ -24,7 +24,7 @@
     if(action)button.addEventListener('click',action);else{button.disabled=true;button.style.opacity='.6';}
     return button;
   }
-  choices.append(choice('The Page of Cage','Continue the original movie-chain game.',()=>dialog.close()),choice('The Cage Gauntlet','Ten assigned movies. Choose Classic, Advanced or Expert.',()=>{window.location.href=gauntlet.href;}),choice('The Challenge Deck','Coming Soon',null));
+  choices.append(choice('The Page of Cage','Continue the original movie-chain game.',()=>dialog.close()),choice('Caged In','Ten assigned movies. Choose Classic, Advanced or Expert.',()=>{window.location.href=gauntlet.href;}),choice('The Challenge Deck','Coming Soon',null));
   const close=document.createElement('button');close.type='button';close.textContent='Close';close.style.cssText='display:block;margin:18px 0 0 auto;padding:10px 16px;border:1px solid #a17a37;border-radius:6px;background:#201912;color:#fff3df;font:inherit';close.onclick=()=>dialog.close();
   dialog.append(choices,close);document.body.append(dialog);
   const open=()=>{if(!dialog.open)dialog.showModal();};
