@@ -67,8 +67,9 @@ function createServer(data,root=__dirname,{store,authorize,clientConfig={public:
       if(!file.startsWith(directory+path.sep)||!fs.statSync(file).isFile()||!TYPES[path.extname(file)])throw Error("not found");
     }catch{
       // The prototype reuses the public production artwork if the checkout is sparse.
-      if(relative && !relative.includes("..") && !relative.split("/").some(part=>part.startsWith(".")) && /\\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(relative)){
-        response.writeHead(302,{Location:"https://cagerage.github.io/Cage-Connection"+relative});response.end();return;
+      if(relative && /^\/(?:images|reactions|posters)\//.test(relative) && !relative.includes("\\") && !relative.split("/").some(part=>part.startsWith(".")) && /\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(relative)){
+        const assetPath=relative.split("/").map(encodeURIComponent).join("/");
+        response.writeHead(302,{Location:"https://cagerage.github.io/Cage-Connection"+assetPath});response.end();return;
       }
       json(response,404,{error:"Unavailable."});return;
     }
