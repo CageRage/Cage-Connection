@@ -32,6 +32,7 @@
   let sharedSession=null,sharedState=null,sharedPending=false;
   const storageKey="cc-gauntlet-prototype-v1-"+difficulty;
   let game=null;
+  const localProofs=new Map();
   const label=document.createElement("div");
   label.style.cssText="font:600 14px/1.35 Arial,sans-serif;color:#f5cb74;margin:7px auto 0;text-align:center;white-space:pre-line;max-width:175px;letter-spacing:normal;text-transform:none";
   label.className='cc-gauntlet-label';
@@ -102,6 +103,22 @@
       aId:names.get(String(link.aId)),bId:names.get(String(link.bId))
     }))};
   };
+  const actorKey=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  window.ccGauntletServerCredit=(link,slot,title,actor)=>{
+    const proof=sharedState?.board.connections.find(c=>c.id===link.id)?.verifiedCreditProofs||localProofs.get(String(link.id));
+    const credit=proof?.[slot];
+    if(!credit||actorKey(credit.production)!==actorKey(title)||actorKey(credit.actor)!==actorKey(actor)||!credit.source)return null;
+    if(link.type!=='shared'&&(slot===1||slot===2)&&(link.bridgeYear||link.bridgeMediaType||link.bridgeProductionId))return null;
+    return credit;
+  };
+  window.ccGauntletStoreProof=async link=>{
+    if(sharedCode||!link?.id)return;
+    try{
+      const response=await fetch('/gauntlet/proof',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(3000),body:JSON.stringify({a:link.a.name,b:link.b.name,type:link.type,sharedActor:link.sharedActor,bridgeTitle:link.bridgeTitle,leftActor:link.leftActor,rightActor:link.rightActor})});
+      if(!response.ok)return;
+      const result=await response.json();if(Array.isArray(result.credits)&&result.credits.length)localProofs.set(String(link.id),result.credits);
+    }catch{}
+  };
   function structure(){
     return game?CageGauntletRules.assessGauntlet(game,boardForRules()):null;
   }
@@ -126,7 +143,7 @@
     return result.valid?"":result.problems[0];
   };
   const save=()=>{
-    if(game&&!sharedCode)localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0)}));
+    if(game&&!sharedCode)localStorage.setItem(storageKey,JSON.stringify({game,board:getBoardData(),score:Number(players[0]?.score||0),proofs:[...localProofs]}));
   };
   window.saveBoard=save;
   window.saveTwoPlayerState=save;
@@ -187,6 +204,7 @@
       try{
         game=CageGameConfig.normalize(saved.game);
         if(game.difficulty!==difficulty||!CageGauntletRules.assessGauntlet(game,boardForRules(saved.board)).valid)throw Error("Invalid saved puzzle.");
+        for(const [id,proof] of Array.isArray(saved.proofs)?saved.proofs:[])localProofs.set(String(id),proof);
       }catch{saved=null;game=null;}
     }
     if(!saved){
