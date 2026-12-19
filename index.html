@@ -4736,6 +4736,7 @@ body[data-card-size="compact"] #surface .node::before {
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-functions-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-check-compat.js"></script>
 <script>
 // Initialize room-switch tracking before any resume callback can run.
 let cageLastRemoteSkipNotice = undefined;
@@ -13495,6 +13496,7 @@ async function registerGameSms(roomCode, prefix) {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const callable = firebase.app().functions("us-central1")
       .httpsCallable("requestSmsVerification");
@@ -13566,6 +13568,7 @@ async function resumePendingGameSms() {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const callable = firebase.app().functions("us-central1")
       .httpsCallable("checkPendingSmsVerification");
@@ -13661,6 +13664,7 @@ async function confirmGameSms(prefix) {
 
   try {
     await ensureRemoteAuth();
+    await ensureSmsAppCheck();
 
     const functions = firebase.app().functions("us-central1");
 
@@ -13753,6 +13757,23 @@ async function disableGameSms() {
   }
 }
 
+let smsAppCheckActivated = false;
+async function ensureSmsAppCheck() {
+  try {
+    const appCheck = firebase.appCheck();
+    if (!smsAppCheckActivated) {
+      appCheck.activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(
+        "6LcR8kouAAAAANFFD6zKPzIjtKFxpKOsPwDW8GMZ"
+      ), false);
+      smsAppCheckActivated = true;
+    }
+    await appCheck.getToken(false);
+  } catch (error) {
+    // Existing approved testers can continue while the provider is monitored.
+    // Public verification is authorized separately by the backend.
+    console.warn("SMS app verification unavailable.", error?.code || "unknown");
+  }
+}
 function ensureRemoteAuth(){
   if (!remoteAuthReady) {
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
