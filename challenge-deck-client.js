@@ -13,7 +13,7 @@
     $('game').hidden=false;$('resumeGame').disabled=false;
     $('cardName').textContent=state.complete?'Chain complete':state.card?.name||'No playable card remains';$('cardDescription').textContent=state.complete?'All nine connections are confirmed.':state.card?.description||'Break a connection or start another puzzle.';$('cardTarget').textContent=state.card?.targetMovie||'';
     $('draw').disabled=!state.card||state.complete;$('report').querySelector('button[type="submit"]').disabled=!state.card||state.complete;
-    $('progressText').textContent=state.connections.length+' / 9 links';$('scoreText').textContent=state.score+' points';renderMovies();
+    $('progressText').textContent=state.connections.length+' / 9 links';$('scoreText').textContent=state.score+(state.score===1?' point':' points');renderMovies();
     const feed=$('saved');feed.replaceChildren();if(!state.connections.length)feed.append(el('p','No saved connections yet.'));
     for(const link of state.connections){const item=el('article');item.append(el('h3',link.a+' ↔ '+link.b),el('p',link.card+' · '+(link.bridge?link.aActor+' → '+link.bridge.replace(/^film:\d+:/,'')+' → '+link.bActor:link.aActor)));
       for(const proof of link.verifiedCreditProofs||[]){const p=el('p',proof.production+' — '+proof.actor+' ');if(proof.source){const a=el('a','Source');a.href=proof.source;a.target='_blank';a.rel='noopener';p.append(a);}item.append(p);}
