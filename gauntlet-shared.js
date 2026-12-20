@@ -4,32 +4,42 @@
 const {randomBytes, randomUUID,createHash,timingSafeEqual}=require('node:crypto');
 const {createMemoryRoomStore}=require('./gauntlet-room-store');
 const {documentedBridgeFinding,documentedCreditFinding}=require('./gauntlet-documented-findings');
-const {assessGauntlet}=require('./gauntlet-board');
+const {assessGauntlet,nextRequiredPair}=require('./gauntlet-board');
 const {generateGauntlet}=require('./gauntlet-generator');
+const {actorIdentityKey}=require('./gauntlet-evidence');
 
 function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryRoomStore()}) {
   const clean=value=>String(value||'').trim().slice(0,150);
   const norm=value=>clean(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  const proofSource=new Map(publicCredits.map(credit=>[JSON.stringify([credit.productionId,norm(credit.actor)]),credit.source]));
+  const proofSource=new Map(publicCredits.map(credit=>[JSON.stringify([credit.productionId,actorIdentityKey(credit.actor)]),credit.source]));
   const displayBridge=id=>String(id||'').replace(/^film:\d+:/,'');
   function proofFor(input){
     const a=clean(input.a),b=clean(input.b),type=input.type;
     if(!movies.includes(a)||!movies.includes(b)||a===b||!['shared','bridge'].includes(type))return [];
-    const left=norm(type==='shared'?input.sharedActor:input.leftActor),right=norm(type==='shared'?input.sharedActor:input.rightActor);
+    const left=actorIdentityKey(type==='shared'?input.sharedActor:input.leftActor),right=actorIdentityKey(type==='shared'?input.sharedActor:input.rightActor);
     if(!left||!right)return [];
     for(const edge of edges){
       const forward=edge.a===a&&edge.b===b,reverse=edge.a===b&&edge.b===a;
       if(!forward&&!reverse)continue;
-      if(norm(forward?edge.aActor:edge.bActor)!==left||norm(forward?edge.bActor:edge.aActor)!==right)continue;
+      if(actorIdentityKey(forward?edge.aActor:edge.bActor)!==left||actorIdentityKey(forward?edge.bActor:edge.aActor)!==right)continue;
       if(type==='shared'&&edge.bridge||type==='bridge'&&(!edge.bridge||norm(displayBridge(edge.bridge))!==norm(input.bridgeTitle)))continue;
       const actors=type==='shared'?[[a,input.sharedActor],[b,input.sharedActor]]:[[a,input.leftActor],[edge.bridge,input.leftActor],[edge.bridge,input.rightActor],[b,input.rightActor]];
-      const proof=actors.map(([productionId,actor])=>({production:displayBridge(productionId),actor:clean(actor),source:proofSource.get(JSON.stringify([productionId,norm(actor)]))||null}));
+      const proof=actors.map(([productionId,actor])=>({production:displayBridge(productionId),actor:clean(actor),source:proofSource.get(JSON.stringify([productionId,actorIdentityKey(actor)]))||null}));
       if(proof.every(credit=>credit.source))return proof;
     }
     return [];
   }
   const fail=(status,message)=>{const error=new Error(message);error.status=status;throw error;};
-  const publicState=room=>({code:room.code,game:structuredClone(room.game),board:structuredClone(room.board),players:room.players.map(({name,score})=>({name,score})),turn:room.turn,revision:room.revision});
+  function enrichSavedProofs(board){
+    const names=new Map(board.nodes.map(node=>[node.id,node.name]));
+    for(const connection of board.connections){
+      if(connection.verifiedCreditProofs?.length)continue;
+      const proof=proofFor({...connection,a:names.get(connection.aId),b:names.get(connection.bId)});
+      if(proof.length)connection.verifiedCreditProofs=proof;
+    }
+    return board;
+  }
+  const publicState=room=>({code:room.code,game:structuredClone(room.game),board:enrichSavedProofs(structuredClone(room.board)),players:room.players.map(({name,score})=>({name,score})),turn:room.turn,revision:room.revision});
   const digest=value=>createHash('sha256').update(value).digest('hex');
   const validToken=token=>typeof token==='string'&&/^[a-f0-9]{48,64}$/.test(token);
   function tokenFor(provided){
@@ -101,6 +111,7 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
       return {state:publicState(room),seat};
     }
     apply(room,seat);
+    enrichSavedProofs(room.board);
     room.updatedAt=Date.now();
     if(requestId){room.lastActions??={};room.lastActions[seat]={id:requestId,hash:requestHash};}
     if(!await store.save(room,saved.generation)){
@@ -125,10 +136,13 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
     const nodes=new Map(room.board.nodes.map(node=>[node.id,node.name]));
     const aId=clean(input.aId),bId=clean(input.bId),type=input.type;
     if(!nodes.has(aId)||!nodes.has(bId)||aId===bId||!['shared','bridge'].includes(type))fail(400,'Choose two assigned movies and a connection type.');
+    const existingBoard={nodes:room.board.nodes.map(node=>({id:node.name})),connections:room.board.connections.map(link=>({aId:nodes.get(link.aId),bId:nodes.get(link.bId)}))};
+    const next=nextRequiredPair(room.game,existingBoard);
+    if(next&&(!next.includes(nodes.get(aId))||!next.includes(nodes.get(bId))))fail(400,'Connect '+next.join(' and ')+' next in the assigned order.');
     const connection={id:randomUUID(),aId,bId,type,owner:seat,rowMergeBonus:0,sharedActor:'',bridgeTitle:'',leftActor:'',rightActor:''};
     if(type==='shared')connection.sharedActor=clean(input.sharedActor);
     else Object.assign(connection,{bridgeTitle:clean(input.bridgeTitle),leftActor:clean(input.leftActor),rightActor:clean(input.rightActor)});
-    if(type==='bridge'&&(!connection.bridgeTitle||norm(connection.leftActor)===norm(connection.rightActor)))fail(400,'A bridge requires a production and two different actors.');
+    if(type==='bridge'&&(!connection.bridgeTitle||actorIdentityKey(connection.leftActor)===actorIdentityKey(connection.rightActor)))fail(400,'A bridge requires a production and two different actors.');
     const documented=documentedBridgeFinding(connection);
     if(documented?.status==='incorrect')fail(400,documented.detail);
     const appearances=castPairs(connection,nodes);
@@ -137,8 +151,8 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
       const finding=documentedCreditFinding(production,actor,null,null,endpoint);
       if(finding?.status==='incorrect')fail(400,finding.detail);
     }
-    if(appearances.some(([,actor])=>!actor||norm(actor)==='nicolas cage'))fail(400,'Enter valid connecting actors other than Nicolas Cage.');
-    const pairKey=([production,actor])=>JSON.stringify([norm(production),norm(actor)]);
+    if(appearances.some(([,actor])=>!actorIdentityKey(actor)||actorIdentityKey(actor)==='nicolas cage'))fail(400,'Enter valid connecting actors other than Nicolas Cage.');
+    const pairKey=([production,actor])=>JSON.stringify([norm(production),actorIdentityKey(actor)]);
     const existing=new Set(room.board.connections.flatMap(link=>castPairs(link,nodes).map(pairKey)));
     const proposedKeys=appearances.map(pairKey);
     if(new Set(proposedKeys).size!==proposedKeys.length||proposedKeys.some(key=>existing.has(key)))fail(400,'An actor and production appearance is already used.');
@@ -166,4 +180,5 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
 }
 
 module.exports={createSharedGauntlet};
+
 

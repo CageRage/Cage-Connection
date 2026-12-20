@@ -4,6 +4,19 @@
   else root.CageGauntletRules=factory(root.CageGameConfig);
 })(typeof globalThis!=="undefined"?globalThis:this,function(config){
   "use strict";
+  // Old Advanced boards may have existing later links. Identify the first
+  // missing pair in the immutable assignment, independently of board layout.
+  function nextRequiredPair(saved,board){
+    const game=config.normalize(saved);
+    if(game.mode!=="gauntlet"||game.difficulty!=="advanced")return null;
+    const key=(a,b)=>JSON.stringify([String(a),String(b)].sort());
+    const connected=new Set(board.connections.map(link=>key(link.aId,link.bId)));
+    for(let i=1;i<game.movieIds.length;i++){
+      const a=game.movieIds[i-1],b=game.movieIds[i];
+      if(!connected.has(key(a,b)))return [a,b];
+    }
+    return null;
+  }
   function assessGauntlet(saved,board){
     const game=config.normalize(saved);
     if(game.mode!=="gauntlet")throw new Error("Gauntlet configuration required.");
@@ -54,5 +67,6 @@
       (rule.goal==="loop"?degree.every(n=>n===2):degree.filter(n=>n===1).length===2&&degree.every(n=>n===1||n===2));
     return {valid:problems.length===0,complete,problems,connections:actual.size,target};
   }
-  return Object.freeze({assessGauntlet});
+  return Object.freeze({assessGauntlet,nextRequiredPair});
 });
+

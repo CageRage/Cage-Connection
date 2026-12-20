@@ -5,8 +5,9 @@ const env={GAUNTLET_FIREBASE_PROJECT:'test',GAUNTLET_APP_CHECK_SITE_KEY:'public-
 assert.throws(()=>publicConfiguration({}),/Missing public Firebase configuration/);
 assert.throws(()=>publicConfiguration({...env,GAUNTLET_FIREBASE_PROJECT:'wrong'}),/explicit Firebase/);
 assert.throws(()=>publicConfiguration({...env,GAUNTLET_APP_CHECK_SITE_KEY:''}),/explicit Firebase/);
+assert.throws(()=>publicConfiguration({...env,CHALLENGE_DECK_ENABLED:'1'}),/private signing key/);
+assert(!JSON.stringify(publicConfiguration({...env,CHALLENGE_DECK_ENABLED:'1',CHALLENGE_DECK_SIGNING_KEY:'private-key-not-for-clients-123456789'})).includes('private-key-not-for-clients'));
 const config=publicConfiguration(env);
 assert.equal(config.public,true);assert(!config.firebaseConfig.databaseURL);assert(!config.firebaseConfig.irrelevant);
 assert.equal(config.firebaseConfig.appId,'1:123:web:test');
 console.log('Public release configuration fails closed without a matching Firebase app, App Check key, and private bucket.');
-

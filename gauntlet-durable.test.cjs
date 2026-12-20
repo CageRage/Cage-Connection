@@ -59,11 +59,18 @@ async function main(){
     const tokens=[h.token,g.token];let board=g.state;
     const order=difficulty==='classic'?movies:board.game.movieIds;
     const target=difficulty==='expert'?10:9;
+    if(difficulty==='advanced'){
+      const a=order[2],b=order[3],edge=edges.find(e=>e.a===a&&e.b===b||e.a===b&&e.b===a);
+      const nodeId=name=>board.board.nodes.find(n=>n.name===name).id;
+      await assert.rejects(service().play(board.code,tokens[board.turn],{revision:board.revision,aId:nodeId(a),bId:nodeId(b),type:'shared',sharedActor:edge.aActor}),/next in the assigned order/);
+      assert.deepEqual((await service().get(board.code,tokens[board.turn])).state,board);
+    }
     for(let i=0;i<target;i++){
       const a=order[i],b=order[(i+1)%10],match=edges.find(e=>e.a===a&&e.b===b||e.a===b&&e.b===a);
       const nodeId=name=>board.board.nodes.find(n=>n.name===name).id;
       board=(await service().play(board.code,tokens[board.turn],{revision:board.revision,aId:nodeId(a),bId:nodeId(b),type:'shared',sharedActor:match.aActor})).state;
       assert.deepEqual((await service().get(board.code,tokens[board.turn])).state,board);
+      assert.deepEqual(board.game.movieIds,h.state.game.movieIds);
     }
     const {assessGauntlet}=require('./gauntlet-board');
     const names=new Map(board.board.nodes.map(n=>[n.id,n.name]));
@@ -84,7 +91,27 @@ async function main(){
   const uncertain=await refereeService.play(refereeState.code,refereeHost.token,{...request,sharedActor:'Unresearched Actor'});
   assert.equal(uncertain.state.board.connections.length,1);
   assert.equal(uncertain.state.board.connections[0].verifiedCreditProofs,undefined);
+  // A saved connection made before better evidence became available must
+  // acquire that evidence when either player resumes, without changing play.
+  const aliasEdges=edges.map((edge,index)=>index===0?{...edge,aActor:'Jeremy Previn',bActor:'Jeremy Previn'}:edge);
+  const aliasStore=createCloudRoomStore(bucket);
+  const oldService=createSharedGauntlet({movies,edges:aliasEdges,store:aliasStore});
+  const aliasHost=await oldService.create('classic','Host','aa'.repeat(32));
+  const aliasGuest=await oldService.join(aliasHost.state.code,'Guest','bb'.repeat(32));
+  const aliasId=name=>aliasGuest.state.board.nodes.find(node=>node.name===name).id;
+  const savedAlias=await oldService.play(aliasHost.state.code,aliasHost.token,{revision:aliasGuest.state.revision,aId:aliasId(movies[0]),bId:aliasId(movies[1]),type:'shared',sharedActor:'Jeremy Piven'});
+  assert.equal(savedAlias.state.board.connections[0].verifiedCreditProofs,undefined);
+  const aliasCredits=[{productionId:movies[0],actor:'Jeremy Previn',source:'https://example.com/older-credit'},{productionId:movies[1],actor:'Jeremy Piven',source:'https://example.com/corrected-credit'}];
+  const updatedService=createSharedGauntlet({movies,edges:aliasEdges,publicCredits:aliasCredits,store:aliasStore});
+  const recoveredAlias=(await updatedService.get(aliasHost.state.code,aliasGuest.token)).state;
+  assert.equal(recoveredAlias.revision,savedAlias.state.revision);
+  assert.deepEqual(recoveredAlias.players,savedAlias.state.players);
+  assert.equal(recoveredAlias.board.connections[0].verifiedCreditProofs.length,2);
+  assert.equal(updatedService.proofFor({a:movies[0],b:movies[1],type:'shared',sharedActor:'Jeremy Previn'}).length,2);
+  await assert.rejects(updatedService.play(aliasHost.state.code,aliasGuest.token,{revision:recoveredAlias.revision,aId:aliasId(movies[0]),bId:aliasId(movies[2]),type:'shared',sharedActor:'Jeremy Previn'}),/already used/);
+  await updatedService.skip(aliasHost.state.code,aliasGuest.token,{revision:recoveredAlias.revision});
+  const persistedAlias=await aliasStore.load(aliasHost.state.code);
+  assert.equal(persistedAlias.room.board.connections[0].verifiedCreditProofs.length,2);
   console.log('Durable multiplayer passed: restart, identical resume, hashed recovery codes, concurrent join, duplicate move retry, score and turn atomicity, owner-only break, and persistent cast source proof.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
-

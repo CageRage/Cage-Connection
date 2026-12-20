@@ -2,6 +2,7 @@
 "use strict";
 
 const {rules}=require("./game-config");
+const {actorIdentityKey}=require('./gauntlet-evidence');
 
 /**
  * Each edge represents a verified usable connection between two distinct eligible
@@ -13,11 +14,11 @@ function generateGauntlet({movies, edges, difficulty, random=Math.random, maxAtt
   if (!rule) throw new Error("Unsupported Gauntlet difficulty.");
   const ids=[...new Set(movies)];
   const byId=new Map(ids.map(id=>[id,[]]));
-  const normActor=value=>String(value||'').trim().toLowerCase();
   for (const edge of edges) {
     if (edge.verified!==true || edge.a===edge.b || !byId.has(edge.a) || !byId.has(edge.b)) continue;
-    const left=normActor(edge.aActor),right=normActor(edge.bActor);
+    const left=actorIdentityKey(edge.aActor),right=actorIdentityKey(edge.bActor);
     if(!left || !right || left==="nicolas cage" || right==="nicolas cage") continue;
+    if(edge.bridge&&left===right)continue;
     const appearances=edge.bridge?[JSON.stringify([edge.bridge,left]),JSON.stringify([edge.bridge,right])]:[];
     byId.get(edge.a).push({to:edge.b,fromActor:left,toActor:right,appearances});
     byId.get(edge.b).push({to:edge.a,fromActor:right,toActor:left,appearances});
@@ -61,3 +62,4 @@ function generateGauntlet({movies, edges, difficulty, random=Math.random, maxAtt
   throw new Error("No verified playable assignment was found. Try another puzzle.");
 }
 module.exports={generateGauntlet};
+

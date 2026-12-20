@@ -1,12 +1,19 @@
 /* Server-only graph construction from source-confirmed cast appearances. */
 "use strict";
+// The cast inventory previously recorded Jeremy Piven as Jeremy Previn.
+// AFI confirms Piven in The Family Man and the 2015 Entourage film:
+// https://catalog.afi.com/Catalog/PersonDetails/174725
+// https://catalog.afi.com/Film/70505-ENTOURAGE
+function actorIdentityKey(value){
+  const key=String(value||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  return key==='jeremy previn'?'jeremy piven':key;
+}
 function buildGauntletEdges({movies,credits}){
   const eligible=new Set(movies.map(String));
   const productions=new Map();
-  const actorKey=value=>String(value||"").normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
   for(const credit of credits){
     if(credit.verified!==true || !/^https?:\/\//i.test(credit.source||"") || !credit.productionId)continue;
-    const id=String(credit.productionId),actor=actorKey(credit.actor);
+    const id=String(credit.productionId),actor=actorIdentityKey(credit.actor);
     if(!actor||actor==="nicolas cage")continue;
     if(!productions.has(id))productions.set(id,new Map());
     productions.get(id).set(actor,credit);
@@ -39,4 +46,5 @@ function buildGauntletEdges({movies,credits}){
   }
   return output;
 }
-module.exports={buildGauntletEdges};
+module.exports={buildGauntletEdges,actorIdentityKey};
+
