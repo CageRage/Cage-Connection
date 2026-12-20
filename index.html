@@ -4062,6 +4062,11 @@ body[data-card-size="compact"] #surface .node::before {
 #surface .cc-movie-alias small { color:#c5d4e8; }
 #surface .cc-movie-alias strong { min-width:0; overflow-wrap:anywhere; }
 #surface .cc-movie-alias:focus-visible { outline:2px solid #ffd54a; outline-offset:2px; }
+#surface .cc-copy-indicators { position:absolute; top:4px; left:4px; right:4px; display:flex; flex-wrap:wrap; gap:3px; z-index:4; pointer-events:none; }
+#surface .cc-copy-indicator { max-width:100%; padding:3px 5px; background:#202d40; border:1px solid #c4d1e5; border-radius:5px; color:#fff; font:700 12px/1.2 Arial,sans-serif; text-align:center; white-space:normal; cursor:pointer; pointer-events:auto; }
+#surface .cc-copy-indicator:focus-visible { outline:2px solid #ffd54a; outline-offset:2px; }
+#surface .cc-copy-indicator.dimmed { opacity:.35; }
+
 #ccConnectionDetails { position:fixed; z-index:999998; width:420px; box-sizing:border-box; overflow-wrap:anywhere; overscroll-behavior:contain; }
 #ccConnectionDetails[hidden] { display:none !important; }
 #ccConnectionDetails h2 { font-size:18px; }
@@ -12410,6 +12415,35 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       surface.appendChild(button);
     }
 
+    function ccRenderMovieAliasIndicator(alias, connection) {
+      const original = nodes.find(movie=>movie.id===alias.originalId);
+      if (!original) return;
+      const other = connection.a.id===original.id ? connection.b : connection.a;
+      let group = original.el.querySelector(".cc-copy-indicators");
+      if (!group) {
+        group = document.createElement("div");
+        group.className = "cc-copy-indicators";
+        original.el.appendChild(group);
+      }
+      const badge = document.createElement("button");
+      badge.type = "button";
+      badge.className = "cc-copy-indicator";
+      badge.dataset.boardConnectionId = connection.id;
+      badge.textContent = "↗ Board copy";
+      badge.title = "Saved connection to "+other.name+" is shown by a Board copy.";
+      badge.setAttribute("aria-label", badge.title);
+      badge.addEventListener("click",event=>{
+        event.stopPropagation();
+        const link = connections.find(saved=>saved.id===connection.id);
+        if (!link || breakConnectionMode || challengeMode) return;
+        focusedNodeId = original.id;
+        applyFocusStyles();
+        const rect = badge.getBoundingClientRect();
+        ccConnectionDetailsShow(link,{clientX:rect.left+rect.width/2,clientY:rect.top},true,original.id);
+      });
+      group.appendChild(badge);
+    }
+
     function ccWrapConnectorLabel(label, maxWidth, measure) {
       const words = String(label || "Not recorded").trim().split(/\s+/);
       const lines = [];
@@ -12567,7 +12601,7 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
       syncChallengeButton();
       ccConnectionDetailsClose();
       svg.innerHTML = "";
-      surface.querySelectorAll(".cc-movie-alias").forEach(tile=>tile.remove());
+      surface.querySelectorAll(".cc-movie-alias, .cc-copy-indicators").forEach(tile=>tile.remove());
       const measured = new Map(nodes.map(n=>{const p=ccDisplayPosition(n);return [n.id,{x:p.x,y:p.y,w:n.el.offsetWidth,h:n.el.offsetHeight}];}));
       const boardWidth = board.clientWidth/(window.ccPhoneBoardZoom||1);
       const aliases = ccPlanMovieAliases(measured, connections,
@@ -12576,8 +12610,10 @@ status.hidden = !(groupCount > 1 && hasClosedGroup);      const blockedByLoop = 
 
       for (const c of connections) {
         const copies = aliases.get(c.id) || [];
-        // Keep the original route visible if either endpoint has no room for a copy.
-        const routes = copies.length === 2 ? copies : [null, ...copies];
+        // Board copies stand in for the original line. When only one copy fits,
+        // mark the distant original card so its completed link remains obvious.
+        if (copies.length === 1) ccRenderMovieAliasIndicator(copies[0], c);
+        const routes = copies.length ? copies : [null];
         const sequelMatch = ccSequelMatch(c.a.name, c.b.name, c);
         for (const alias of routes) drawConnectionRoute(c, alias, measured, etiquetteDuplicates.has(c.id), sequelMatch);
       }
