@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {assessGauntlet}=require("./gauntlet-board");
+const {assessGauntlet,nextRequiredPair}=require("./gauntlet-board");
 const movieIds=Array.from({length:10},(_,i)=>"m"+i),nodes=movieIds.map(id=>({id}));
 const game=difficulty=>({version:1,mode:"gauntlet",format:"shared",difficulty,movieIds});
 const chain=movieIds.slice(1).map((b,i)=>({aId:movieIds[i],bId:b}));
@@ -13,4 +13,11 @@ assert.equal(assessGauntlet(game("advanced"),{nodes,connections:[{aId:"m0",bId:"
 assert.equal(assessGauntlet(game("classic"),{nodes:nodes.slice(1),connections:[]}).valid,false);
 assert.equal(assessGauntlet(game("classic"),{nodes,connections:[...chain.slice(0,2),{aId:"m2",bId:"m0"}]}).valid,false);
 assert.equal(assessGauntlet(game("classic"),{nodes,connections:[]}).valid,true);
+assert.deepEqual(nextRequiredPair(game('advanced'),{nodes:[...nodes].reverse(),connections:[]}),['m0','m1']);
+assert.deepEqual(nextRequiredPair(game('advanced'),{nodes:[...nodes].reverse(),connections:chain.slice(0,1)}),['m1','m2']);
+assert.deepEqual(nextRequiredPair(game('advanced'),{nodes,connections:[chain[0],chain[2]]}),['m1','m2']);
+assert.deepEqual(nextRequiredPair(game('advanced'),{nodes,connections:chain.slice(0,3).reverse()}),['m3','m4']);
+assert.equal(nextRequiredPair(game('advanced'),{nodes,connections:chain}),null);
+assert.equal(nextRequiredPair(game('expert'),{nodes,connections:[]}),null);
 console.log("Nine Gauntlet board checks passed.");
+
