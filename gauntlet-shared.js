@@ -4,7 +4,7 @@
 const {randomBytes, randomUUID,createHash,timingSafeEqual}=require('node:crypto');
 const {createMemoryRoomStore}=require('./gauntlet-room-store');
 const {documentedBridgeFinding,documentedCreditFinding}=require('./gauntlet-documented-findings');
-const {assessGauntlet}=require('./gauntlet-board');
+const {assessGauntlet,nextRequiredPair}=require('./gauntlet-board');
 const {generateGauntlet}=require('./gauntlet-generator');
 const {actorIdentityKey}=require('./gauntlet-evidence');
 
@@ -136,6 +136,9 @@ function createSharedGauntlet({movies,edges,publicCredits=[],store=createMemoryR
     const nodes=new Map(room.board.nodes.map(node=>[node.id,node.name]));
     const aId=clean(input.aId),bId=clean(input.bId),type=input.type;
     if(!nodes.has(aId)||!nodes.has(bId)||aId===bId||!['shared','bridge'].includes(type))fail(400,'Choose two assigned movies and a connection type.');
+    const existingBoard={nodes:room.board.nodes.map(node=>({id:node.name})),connections:room.board.connections.map(link=>({aId:nodes.get(link.aId),bId:nodes.get(link.bId)}))};
+    const next=nextRequiredPair(room.game,existingBoard);
+    if(next&&(!next.includes(nodes.get(aId))||!next.includes(nodes.get(bId))))fail(400,'Connect '+next.join(' and ')+' next in the assigned order.');
     const connection={id:randomUUID(),aId,bId,type,owner:seat,rowMergeBonus:0,sharedActor:'',bridgeTitle:'',leftActor:'',rightActor:''};
     if(type==='shared')connection.sharedActor=clean(input.sharedActor);
     else Object.assign(connection,{bridgeTitle:clean(input.bridgeTitle),leftActor:clean(input.leftActor),rightActor:clean(input.rightActor)});
