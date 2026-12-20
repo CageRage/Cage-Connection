@@ -43,7 +43,7 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <div class="choices">
       <button class="choice" data-mode="page" aria-pressed="true"><strong>The Page of Cage</strong><span>The original movie-chain game.</span></button>
       <button class="choice" data-mode="gauntlet" aria-pressed="false"><strong>Caged In</strong><span>Ten assigned movies. Find a continuous connection.</span></button>
-      <button class="choice" disabled><strong>The Challenge Deck</strong><span>Coming Soon</span></button>
+      <button class="choice" id="challengePreview" type="button"><strong>The Challenge Deck</strong><span>Playtest the proposed challenge cards.</span></button>
     </div>
     <footer><button id="joinShared">Join or resume shared game</button><button id="next">Choose Difficulty</button></footer>
   </section>
@@ -128,6 +128,7 @@ function open(){showModes();picker.showModal();}
 document.getElementById('title').onclick=open;
 document.getElementById('newGame').onclick=open;
 document.getElementById('close').onclick=()=>picker.close();
+document.getElementById('challengePreview').onclick=()=>location.href='/challenge-deck.html';
 document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
   selected=button.dataset.mode;
   document.querySelectorAll('[data-mode]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
