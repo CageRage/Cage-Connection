@@ -1,13 +1,14 @@
 /* Proposed Challenge Deck rules. Server-side draw uses verified legal routes. */
 'use strict';
 
+const {actorIdentityKey:actorKey}=require('./gauntlet-evidence');
+
 const CARDS = Object.freeze({
   oldWay: Object.freeze({id:'oldWay', name:'The Old Way', description:'Use a bridge production released before both Cage movies.'}),
   unbearableWeight: Object.freeze({id:'unbearableWeight', name:'The Unbearable Weight', description:'Use connecting actors who have not been used elsewhere on the board.'}),
   next: Object.freeze({id:'next', name:'Next', description:'Connect the selected Cage movie.'})
 });
 
-const actorKey = name => String(name || '').normalize('NFKD').replace(/\p{Diacritic}/gu,'').trim().toLowerCase().replace(/\s+/g,' ');
 const verdict = (status,reason='') => ({status,reason});
 
 function evaluateChallenge(card, proposal, {usedActors=[], releaseYear=()=>null}={}) {
@@ -52,4 +53,3 @@ function drawChallenge({verifiedEdges, isLegal, usedActors=[], releaseYear, rand
 }
 
 module.exports={CARDS,evaluateChallenge,drawChallenge};
-
