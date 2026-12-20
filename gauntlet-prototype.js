@@ -198,6 +198,8 @@
     if(!game)return "Wait for the assigned movies to load.";
     if(sharedCode&&(sharedPending||!sharedState||sharedState.players.length<2||sharedState.turn!==sharedSession.seat))return "Wait for your turn in the shared game.";
     const proposed=boardForRules();
+    const next=CageGauntletRules.nextRequiredPair(game,proposed);
+    if(next&&(!next.includes(first.name)||!next.includes(second.name)))return 'Connect '+next.join(' and ')+' next in the assigned order.';
     proposed.connections.push({aId:first.name,bId:second.name});
     const result=CageGauntletRules.assessGauntlet(game,proposed);
     return result.valid?"":result.problems[0];
@@ -264,14 +266,19 @@
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshShared();});
       return;
     }
-    let saved;
-    try{saved=JSON.parse(localStorage.getItem(storageKey)||"null");}catch{}
-    if(saved){
+    let saved,savedAssessment;
+    const savedText=localStorage.getItem(storageKey);
+    if(savedText){
       try{
+        saved=JSON.parse(savedText);
         game=CageGameConfig.normalize(saved.game);
-        if(game.difficulty!==difficulty||!CageGauntletRules.assessGauntlet(game,boardForRules(saved.board)).valid)throw Error("Invalid saved puzzle.");
+        if(game.difficulty!==difficulty||!Array.isArray(saved.board?.nodes)||!Array.isArray(saved.board?.connections))throw Error("Invalid saved puzzle.");
+        savedAssessment=CageGauntletRules.assessGauntlet(game,boardForRules(saved.board));
+        const assigned=new Set(game.movieIds);
+        const savedNames=saved.board.nodes.map(node=>node.name);
+        if(savedNames.length!==assigned.size||new Set(savedNames).size!==assigned.size||savedNames.some(name=>!assigned.has(name)))throw Error("The saved assignment does not match its movies.");
         for(const [id,proof] of Array.isArray(saved.proofs)?saved.proofs:[])localProofs.set(String(id),proof);
-      }catch{saved=null;game=null;}
+      }catch{throw Error("Your saved puzzle could not be loaded safely. Open Game modes or explicitly start a new puzzle if you want to replace it.");}
     }
     if(!saved){
       const response=await (window.ccGauntletFetch||fetch)("/gauntlet/assignment?difficulty="+encodeURIComponent(difficulty),{cache:"no-store"});
@@ -286,7 +293,7 @@
     loadBoardFromData(saved.board);
     save();
     progress();
-    setStatus("Connect the assigned films to complete Caged In.");
+    setStatus(savedAssessment&&!savedAssessment.valid?"Your saved puzzle was restored. Verify the board to review existing rule findings.":"Connect the assigned films to complete Caged In.");
   }
   begin().catch(error=>{
     label.textContent="Caged In unavailable\n"+(error.message||"Could not start Caged In.");
