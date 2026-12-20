@@ -1340,14 +1340,14 @@
   function boardVerdict(structure, cast) {
     const gauntlet=window.ccGauntletStructuralAssessment?.();
     if(gauntlet){
-      if(!gauntlet.valid)return 'Gauntlet rule findings need attention: '+gauntlet.problems.join(' ');
-      if(!gauntlet.complete)return 'Gauntlet incomplete: '+gauntlet.connections+' of '+gauntlet.target+' connections.';
+      if(!gauntlet.valid)return 'Caged In rule findings need attention: '+gauntlet.problems.join(' ');
+      if(!gauntlet.complete)return 'Caged In incomplete: '+gauntlet.connections+' of '+gauntlet.target+' connections.';
       const otherIssues=structure.issues.filter(issue=>issue.title!=='Circular connection(s)');
       const badConnector=cast.results.some(link=>link.checks.some(check=>check.production==='Game rule'));
-      if(otherIssues.length||badConnector)return 'Gauntlet structure complete. Resolve the rule findings before claiming a win.';
-      if(cast.review||cast.unverified)return 'Gauntlet structure complete. Win unverified: cast credits still need review.';
-      if(cast.results.some(link=>link.checks.some(check=>check.provisional)))return 'Gauntlet complete with provisional cast credits for unreleased films.';
-      return 'Gauntlet complete. All saved links pass the available cast and rule checks.';
+      if(otherIssues.length||badConnector)return 'Caged In structure complete. Resolve the rule findings before claiming a win.';
+      if(cast.review||cast.unverified)return 'Caged In structure complete. Win unverified: cast credits still need review.';
+      if(cast.results.some(link=>link.checks.some(check=>check.provisional)))return 'Caged In — provisional win with announced cast credits for unreleased films.';
+      return 'Caged In — verified win! All connections pass the cast and game rules.';
     }
     const count = structure.movies.length;
     if (!count) return 'No board to verify.';
@@ -1368,8 +1368,8 @@
     const verdict = boardVerdict(structure, cast);
     const eligible = verdict === 'Full loop found. All saved links pass the available cast and rule checks.' ||
       verdict === 'Full loop found. The board meets the rules with provisional cast credits for unreleased films.' ||
-      verdict === 'Gauntlet complete. All saved links pass the available cast and rule checks.' ||
-      verdict === 'Gauntlet complete with provisional cast credits for unreleased films.';
+      verdict === 'Caged In — verified win! All connections pass the cast and game rules.' ||
+      verdict === 'Caged In — provisional win with announced cast credits for unreleased films.';
     return {eligible, verdict, provisional:eligible && cast.results.some(link=>link.checks.some(check=>check.provisional))};
   }
 
