@@ -59,11 +59,18 @@ async function main(){
     const tokens=[h.token,g.token];let board=g.state;
     const order=difficulty==='classic'?movies:board.game.movieIds;
     const target=difficulty==='expert'?10:9;
+    if(difficulty==='advanced'){
+      const a=order[2],b=order[3],edge=edges.find(e=>e.a===a&&e.b===b||e.a===b&&e.b===a);
+      const nodeId=name=>board.board.nodes.find(n=>n.name===name).id;
+      await assert.rejects(service().play(board.code,tokens[board.turn],{revision:board.revision,aId:nodeId(a),bId:nodeId(b),type:'shared',sharedActor:edge.aActor}),/next in the assigned order/);
+      assert.deepEqual((await service().get(board.code,tokens[board.turn])).state,board);
+    }
     for(let i=0;i<target;i++){
       const a=order[i],b=order[(i+1)%10],match=edges.find(e=>e.a===a&&e.b===b||e.a===b&&e.b===a);
       const nodeId=name=>board.board.nodes.find(n=>n.name===name).id;
       board=(await service().play(board.code,tokens[board.turn],{revision:board.revision,aId:nodeId(a),bId:nodeId(b),type:'shared',sharedActor:match.aActor})).state;
       assert.deepEqual((await service().get(board.code,tokens[board.turn])).state,board);
+      assert.deepEqual(board.game.movieIds,h.state.game.movieIds);
     }
     const {assessGauntlet}=require('./gauntlet-board');
     const names=new Map(board.board.nodes.map(n=>[n.id,n.name]));
