@@ -9,13 +9,35 @@
     for(const id of ['first','second']){const select=$(id),val=select.value;select.replaceChildren(new Option('Choose a movie',''),...names.map(name=>new Option(name,name)));if(names.includes(val))select.value=val;}
     $('movies').replaceChildren(...names.map(name=>{const b=el('button',null,'ci-roster-card'+(name===first||name===second?' selected':'')+(state.connections.some(c=>c.a===name||c.b===name)?' connected':''));b.type='button';b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(name===first||name===second));const image=el('img');image.alt='';image.loading='lazy';image.src=poster(name);image.addEventListener('error',()=>image.hidden=true,{once:true});const box=el('span',null,'ci-movie');box.append(image,el('span',name,'ci-card-title ci-compact'));b.append(box);b.onclick=()=>{if(!$('first').value||$('second').value){$('first').value=name;$('second').value='';}else if($('first').value!==name)$('second').value=name;renderMovies();};return b;}));
   }
+  function renderChain(){
+    const chain=$('chain'),section=$('chainSection');chain.replaceChildren();
+    section.hidden=!state.connections.length;
+    const neighbors=new Map(state.game.movieIds.map(name=>[name,[]]));
+    for(const link of state.connections){neighbors.get(link.a)?.push({other:link.b,link});neighbors.get(link.b)?.push({other:link.a,link});}
+    const visited=new Set();
+    const film=name=>{const box=el('span',null,'deck-chain-film'),image=el('img');image.alt='';image.loading='lazy';image.src=poster(name);image.addEventListener('error',()=>image.hidden=true,{once:true});box.append(image,el('span',name));return box;};
+    for(const start of state.game.movieIds){
+      if(neighbors.get(start)?.length!==1||visited.has(start))continue;
+      const row=el('div',null,'deck-chain-row');let cursor=start;
+      while(cursor&&!visited.has(cursor)){
+        visited.add(cursor);row.append(film(cursor));
+        const next=neighbors.get(cursor).find(entry=>!visited.has(entry.other));
+        if(!next)break;
+        const link=next.link,label=link.bridge?link.bridge.replace(/^film:\d+:/,''):link.aActor;
+        const control=el('button',label,'deck-chain-link');control.type='button';control.setAttribute('aria-label','View saved connection '+cursor+' to '+next.other+' — '+label);
+        control.onclick=()=>{document.querySelector('.deck-evidence').open=true;document.getElementById('deck-link-'+link.id)?.scrollIntoView({behavior:'smooth',block:'nearest'});};
+        row.append(control);cursor=next.other;
+      }
+      chain.append(row);
+    }
+  }
   function render(){
     $('game').hidden=false;$('resumeGame').disabled=false;
     $('cardName').textContent=state.complete?'Chain complete':state.card?.name||'No playable card remains';$('cardDescription').textContent=state.complete?'All nine connections are confirmed.':state.card?.description||'Break a connection or start another puzzle.';$('cardTarget').textContent=state.card?.targetMovie||'';
     $('draw').disabled=!state.card||state.complete;$('report').querySelector('button[type="submit"]').disabled=!state.card||state.complete;
-    $('progressText').textContent=state.connections.length+' / 9 links';$('scoreText').textContent=state.score+(state.score===1?' point':' points');renderMovies();
+    $('progressText').textContent=state.connections.length+' / 9 links';$('scoreText').textContent=state.score+(state.score===1?' point':' points');renderMovies();renderChain();
     const feed=$('saved');feed.replaceChildren();if(!state.connections.length)feed.append(el('p','No saved connections yet.'));
-    for(const link of state.connections){const item=el('article');item.append(el('h3',link.a+' ↔ '+link.b),el('p',link.card+' · '+(link.bridge?link.aActor+' → '+link.bridge.replace(/^film:\d+:/,'')+' → '+link.bActor:link.aActor)));
+    for(const link of state.connections){const item=el('article');item.id='deck-link-'+link.id;item.append(el('h3',link.a+' ↔ '+link.b),el('p',link.card+' · '+(link.bridge?link.aActor+' → '+link.bridge.replace(/^film:\d+:/,'')+' → '+link.bActor:link.aActor)));
       for(const proof of link.verifiedCreditProofs||[]){const p=el('p',proof.production+' — '+proof.actor+' ');if(proof.source){const a=el('a','Source');a.href=proof.source;a.target='_blank';a.rel='noopener';p.append(a);}item.append(p);}
       const cut=el('button','Break connection');cut.type='button';cut.addEventListener('click',()=>{if(confirm('Break this saved connection?'))request('remove',{id:link.id});});item.append(cut);feed.append(item);}
   }
