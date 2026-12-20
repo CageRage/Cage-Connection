@@ -5,6 +5,7 @@ const {generateGauntlet}=require('./gauntlet-generator');
 const {assessGauntlet}=require('./gauntlet-board');
 const {createRound,checkRoundAttempt}=require('./challenge-deck-round');
 const {documentedBridgeFinding,documentedCreditFinding}=require('./gauntlet-documented-findings');
+const {actorIdentityKey}=require('./gauntlet-evidence');
 
 const norm=value=>String(value||'').normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const clean=value=>String(value||'').trim().slice(0,150);
@@ -13,20 +14,20 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
 
 function createChallengeDeck({movies,edges,publicCredits=[],releaseYears={},secret,random=Math.random}){
   if(typeof secret!=='string'||secret.length<20)throw Error('Challenge Deck requires a private session signing key.');
-  const proofSources=new Map(publicCredits.filter(c=>c.source&&/^https?:\/\//.test(c.source)).map(c=>[JSON.stringify([c.productionId,norm(c.actor)]),c.source]));
+  const proofSources=new Map(publicCredits.filter(c=>c.source&&/^https?:\/\//.test(c.source)).map(c=>[JSON.stringify([c.productionId,actorIdentityKey(c.actor)]),c.source]));
   const dateByTitle=new Map(Object.entries(releaseYears));
   for(const c of publicCredits)if(Number.isInteger(c.year||c.releaseYear))dateByTitle.set(c.productionId,c.year||c.releaseYear);
   const releaseYear=id=>dateByTitle.get(id)||Number(String(id).match(/^film:(\d{4}):/)?.[1])||null;
   const appearances=edge=>edge.bridge?[[edge.a,edge.aActor],[edge.bridge,edge.aActor],[edge.bridge,edge.bActor],[edge.b,edge.bActor]]:[[edge.a,edge.aActor],[edge.b,edge.bActor]];
-  const proof=edge=>appearances(edge).map(([production,actor])=>({production:bridgeName(production),actor,source:proofSources.get(JSON.stringify([production,norm(actor)]))||null}));
+  const proof=edge=>appearances(edge).map(([production,actor])=>({production:bridgeName(production),actor,source:proofSources.get(JSON.stringify([production,actorIdentityKey(actor)]))||null}));
   const knownEdges=edges.filter(edge=>edge.verified===true&&proof(edge).every(c=>c.source));
   function assess(state,extra=[]){return assessGauntlet(state.game,{nodes:state.game.movieIds.map(id=>({id})),connections:[...state.connections,...extra].map(edge=>({aId:edge.a,bId:edge.b}))});}
   function legal(state,edge){
     if(!state.game.movieIds.includes(edge.a)||!state.game.movieIds.includes(edge.b)||edge.a===edge.b)return false;
-    const actors=[edge.aActor,edge.bActor].map(norm);
+    const actors=[edge.aActor,edge.bActor].map(actorIdentityKey);
     if(actors.some(actor=>!actor||actor==='nicolas cage')||edge.bridge&&actors[0]===actors[1])return false;
-    const used=new Set(state.connections.flatMap(link=>appearances(link).map(([film,actor])=>JSON.stringify([film,norm(actor)]))));
-    if(appearances(edge).some(([film,actor])=>used.has(JSON.stringify([film,norm(actor)]))))return false;
+    const used=new Set(state.connections.flatMap(link=>appearances(link).map(([film,actor])=>JSON.stringify([film,actorIdentityKey(actor)]))));
+    if(appearances(edge).some(([film,actor])=>used.has(JSON.stringify([film,actorIdentityKey(actor)]))))return false;
     return assess(state,[edge]).valid;
   }
   function usedActors(state){return state.connections.flatMap(edge=>[edge.aActor,edge.bActor]);}
@@ -48,15 +49,15 @@ function createChallengeDeck({movies,edges,publicCredits=[],releaseYears={},secr
     const a=clean(input.a),b=clean(input.b),type=input.type,bridge=clean(input.bridge),left=clean(type==='shared'?input.actor:input.leftActor),right=clean(type==='shared'?input.actor:input.rightActor);
     if(!['shared','bridge'].includes(type)||!a||!b||!left||!right||(type==='bridge'&&!bridge))return {error:'Enter two films and all required actor and bridge fields.'};
     const proposed={a,b,aActor:left,bActor:right,...(type==='bridge'?{bridge}: {})};
-    if([left,right].map(norm).includes('nicolas cage'))return {error:'Nicolas Cage cannot be the connecting actor.'};
-    if(type==='bridge'&&norm(left)===norm(right))return {error:'A bridge needs two different actors.'};
+    if([left,right].map(actorIdentityKey).includes('nicolas cage'))return {error:'Nicolas Cage cannot be the connecting actor.'};
+    if(type==='bridge'&&actorIdentityKey(left)===actorIdentityKey(right))return {error:'A bridge needs two different actors.'};
     const negative=[documentedCreditFinding(a,left,null,null,true),documentedCreditFinding(b,right,null,null,true),...(type==='bridge'?[documentedBridgeFinding({type:'bridge',bridgeTitle:bridge,leftActor:left,rightActor:right})]:[])].find(f=>f?.status==='incorrect');
     if(negative)return {error:negative.detail};
     const matches=[];
     for(const edge of knownEdges){
       const forward=edge.a===a&&edge.b===b,reverse=edge.a===b&&edge.b===a;
       if(!forward&&!reverse)continue;
-      if(norm(forward?edge.aActor:edge.bActor)!==norm(left)||norm(forward?edge.bActor:edge.aActor)!==norm(right))continue;
+      if(actorIdentityKey(forward?edge.aActor:edge.bActor)!==actorIdentityKey(left)||actorIdentityKey(forward?edge.bActor:edge.aActor)!==actorIdentityKey(right))continue;
       if(type==='shared'&&edge.bridge||type==='bridge'&&(!edge.bridge||norm(bridgeName(edge.bridge))!==norm(bridge)))continue;
       matches.push({...proposed,...(edge.bridge?{bridge:edge.bridge}:{}),verified:true});
     }
@@ -79,4 +80,3 @@ function createChallengeDeck({movies,edges,publicCredits=[],releaseYears={},secr
   return {create,resume:token=>result(decode(token)),attempt,redraw,remove};
 }
 module.exports={createChallengeDeck};
-
