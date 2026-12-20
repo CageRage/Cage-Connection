@@ -30,3 +30,13 @@ body.ci-theater-active #toolbar,body.ci-theater-active #boardShell,body.ci-theat
   .ci-roster-card .ci-movie img{height:96px}
   .ci-card-title.ci-compact{font-size:15px}
 }
+
+/* Advanced uses the immutable assigned order and marks the next legal pair. */
+.ci-next-step{margin:0 0 10px;padding:9px 12px;border:1px solid #e4b75d;border-radius:6px;background:#3f2920;color:#ffe1a1;font:700 17px/1.35 Arial,sans-serif}
+.ci-next-step[hidden]{display:none}
+.ci-theater .ci-roster-card{position:relative}
+.ci-roster-number{position:absolute;top:6px;left:6px;z-index:1;display:grid;place-items:center;width:26px;height:26px;border:1px solid #e2b65d;border-radius:50%;background:#201219;color:#ffdfa0;font:700 15px Arial,sans-serif}
+.ci-theater .ci-next-movie{opacity:1!important;border:2px solid #ffe2a0;box-shadow:0 0 12px #e8b75b66}
+.ci-theater .ci-next-required{border:2px solid #ffe29b;background:#583c20;color:#fff4d9;box-shadow:0 0 13px #e7b75d88}
+.ci-next-label{font-weight:700;color:#ffe5ac;font-size:13px}
+@media(max-width:720px){.ci-next-step{font-size:16px;padding:8px}.ci-next-label{font-size:12px}.ci-theater .ci-next-required{flex-wrap:wrap}}
