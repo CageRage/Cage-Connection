@@ -36,7 +36,7 @@
     for(const check of qc?.checks||[]){const row=element('p','',check.production+' — '+check.actor+' · '+check.status);if(check.source){const a=element('a','',' Source');a.href=check.source;a.target='_blank';a.rel='noopener';row.append(a);}dialog.append(row);}
     dialog.append(button('Break this connection',async()=>{dialog.close();await breakConnectionFromBoard(link.id);renderBoard();}),button('Close',()=>dialog.close()));dialog.showModal();
   }
-  function connector(index,next,loop=false){
+  function connector(index,next,loop=false,requiredPair=null){
     const {board}=lastContext,first=slots[index],second=slots[next];
     const byId=new Map(board.nodes.map(n=>[String(n.id),n.name]));
     const link=first&&second?board.connections.find(c=>pairKey(byId.get(String(c.aId)),byId.get(String(c.bId)))===pairKey(first,second)):null;
@@ -44,20 +44,30 @@
     const review=qc&&['review','unverified'].includes(qc.status);
     const invalid=qc?.checks?.some(check=>check.documented===true);
     const text=link?(link.type==='shared'?link.sharedActor:link.bridgeTitle):'Report link';
-    const item=button('',()=>link?showSaved(link,first,second,qc):openPair(first,second),'ci-connector'+(link?' ci-saved':'')+(review?' ci-review':'')+(invalid?' ci-invalid':'')+(loop?' ci-loop':'')+(first&&second&&selectedPair===pairKey(first,second)?' ci-selected-link':''));
+    const required=!!(requiredPair&&first&&second&&pairKey(first,second)===pairKey(...requiredPair));
+    const item=button('',()=>link?showSaved(link,first,second,qc):openPair(first,second),'ci-connector'+(link?' ci-saved':'')+(review?' ci-review':'')+(invalid?' ci-invalid':'')+(loop?' ci-loop':'')+(required?' ci-next-required':'')+(first&&second&&selectedPair===pairKey(first,second)?' ci-selected-link':''));
     item.setAttribute('aria-label',(link?'Saved connection ': 'Report connection ')+'Movie '+(index+1)+' to Movie '+(next+1)+(link?' — '+text:''));
     item.append(element('span','ci-connector-num',(index+1)+' ↔ '+(next+1)),element('span','ci-connector-text',text));
     if(review)item.append(element('span','ci-connector-status',invalid?'Incorrect':'Review'));
-    if(!first||!second)item.disabled=true;
+    if(required){item.setAttribute('aria-current','step');item.append(element('span','ci-next-label','Next required'));}
+    if(!first||!second||lastContext.game.difficulty==='advanced'&&!link&&!required)item.disabled=true;
     return item;
   }
   function renderBoard(){
     if(!theater||!lastContext)return;
     const {game,board,assessment}=lastContext,connected=CagedInSlots.connectedMovies(board);
-    theater.roster.replaceChildren(...game.movieIds.map(name=>{
+    const byId=new Map(board.nodes.map(node=>[String(node.id),node.name]));
+    const requiredPair=CageGauntletRules.nextRequiredPair(game,{connections:board.connections.map(link=>({aId:byId.get(String(link.aId)),bId:byId.get(String(link.bId))}))});
+    const fixed=game.difficulty!=='classic';
+    theater.nextStep.hidden=game.difficulty!=='advanced';
+    theater.nextStep.textContent=requiredPair?'Next connection: '+(game.movieIds.indexOf(requiredPair[0])+1)+' → '+(game.movieIds.indexOf(requiredPair[1])+1)+' · '+requiredPair.join(' ↔ '):'All nine assigned connections are present. Verify the board.';
+    theater.roster.replaceChildren(...game.movieIds.map((name,index)=>{
       const placed=slots.includes(name),card=button('',()=>game.difficulty==='classic'&&selectMovie(name),'ci-roster-card'+(placed?' ci-placed':'')+(selected===name?' ci-chosen':''));
+      if(requiredPair?.includes(name))card.classList.add('ci-next-movie');
       card.disabled=game.difficulty!=='classic'||connected.has(name);card.draggable=game.difficulty==='classic'&&!connected.has(name);
-      card.setAttribute('aria-label',name+(placed?' · placed':' · available'));card.setAttribute('aria-pressed',String(selected===name));card.append(movieCard(name,true));
+      card.setAttribute('aria-label',(fixed?'Movie '+(index+1)+' — ':'')+name+(placed?' · placed':' · available'));card.setAttribute('aria-pressed',String(selected===name));
+      if(fixed)card.append(element('span','ci-roster-number',String(index+1)));
+      card.append(movieCard(name,true));
       card.addEventListener('dragstart',event=>event.dataTransfer.setData('text/plain',name));return card;
     }));
     const chain=theater.chain;chain.replaceChildren();
@@ -67,10 +77,10 @@
         const name=slots[i],slot=button('',()=>{if(selected)place(selected,i);else if(name&&game.difficulty==='classic'&&!connected.has(name))selectMovie(name);else status(name?'Select a connector to report a connection.':'Select an assigned movie first.');},'ci-slot'+(name?' ci-filled':'')+(selected&&name===selected?' ci-chosen':''));
         slot.setAttribute('aria-label','Movie slot '+(i+1)+(name?' — '+name:' — empty'));slot.append(element('span','ci-slot-number',String(i+1)),movieCard(name));
         slot.addEventListener('dragover',event=>{if(game.difficulty==='classic')event.preventDefault();});slot.addEventListener('drop',event=>{event.preventDefault();place(event.dataTransfer.getData('text/plain'),i);});row.append(slot);
-        if(i<Math.min(10,start+5)-1)row.append(connector(i,i+1));
+        if(i<Math.min(10,start+5)-1)row.append(connector(i,i+1,false,requiredPair));
       }
       chain.append(row);
-      if(start===0){const mid=element('div','ci-row-join');mid.append(connector(4,5));chain.append(mid);}
+      if(start===0){const mid=element('div','ci-row-join');mid.append(connector(4,5,false,requiredPair));chain.append(mid);}
     }
     if(game.difficulty==='expert'){const closure=element('div','ci-closure');closure.append(element('span','','Close the loop'),connector(9,0,true));chain.append(closure);}
     const placedCount=slots.filter(Boolean).length;
@@ -91,7 +101,7 @@
     if(new URLSearchParams(location.search).has('shared')){
       control.append(button('Copy invite',()=>[...document.querySelectorAll('.cc-gauntlet-nav')].find(b=>b.textContent==='Copy invite')?.click()),button('Skip turn',()=>[...document.querySelectorAll('#toolbar .top-action-grid button')].find(b=>b.textContent.trim()==='Skip')?.click()));
     }else control.append(button('New puzzle',()=>document.getElementById('mainStartFreshButton')?.click()),button('Bonus',()=>[...document.querySelectorAll('#toolbar .top-action-grid button')].find(b=>b.textContent.trim()==='Bonus')?.click()));
-    const score=element('p','ci-score');const assigned=element('section','ci-section');assigned.append(element('h2','','Assigned movies'));const roster=element('div','ci-roster');assigned.append(roster);
+    const score=element('p','ci-score');const assigned=element('section','ci-section');assigned.append(element('h2','','Assigned movies'));const roster=element('div','ci-roster');const nextStep=element('p','ci-next-step');nextStep.setAttribute('aria-live','polite');assigned.append(nextStep,roster);
     const chainSection=element('section','ci-section');const heading=element('div','ci-section-heading');heading.append(element('h2','','Build the chain'));
     const remove=button('Remove selected placement',()=>{const index=slots.indexOf(selected);if(index>=0){try{slots=CagedInSlots.removeMovie(lastContext.game,lastContext.board,slots,index);selected='';persist();renderBoard();}catch(error){status(error.message);}}});heading.append(remove);chainSection.append(heading);
     const message=element('p','ci-message','Choose a movie, then a numbered slot. Select a connector when both movies are placed.');message.setAttribute('role','status');chainSection.append(message);
@@ -105,7 +115,7 @@
     moveQuote();document.addEventListener('DOMContentLoaded',moveQuote,{once:true});window.addEventListener('resize',()=>requestAnimationFrame(moveQuote));
     // Keep the original tools menu, including its evidence export and recovery dialog, available.
     const tools=document.querySelector('details.tools-menu');if(tools)control.append(tools);
-    return {main,roster,chain,report,details,message,movies,links,progress,difficulty,score,remove};
+    return {main,roster,chain,report,details,message,movies,links,progress,difficulty,score,remove,nextStep};
   }
   window.CagedInTheater={render(context){
     lastContext=context;
@@ -118,4 +128,3 @@
     if(lastSignature!==signature){lastSignature=signature;renderBoard();}
   }};
 })();
-
