@@ -21,4 +21,14 @@ test('unknown actor does not alter score or card; known prohibited actor is reje
  const wrong=game.attempt(started.token,{a:edge.a,b:edge.b,type:'shared',actor:'Nicolas Cage'});assert.equal(wrong.outcome.status,'violated');assert.equal(wrong.state.score,0);
  assert.throws(()=>game.resume(started.token.replace(/^[A-Za-z]/,'Z')),/could not be verified/);
 });
-
+test('correcting a documented actor misspelling preserves source evidence and actor identity',()=>{
+ const aliasEdges=edges.map((edge,index)=>index===0?{...edge,aActor:'Jeremy Previn',bActor:'Jeremy Previn'}:edge);
+ const aliasCredits=credits.map(credit=>credit.actor==='Actor 0'?{...credit,actor:'Jeremy Previn'}:credit);
+ const game=createChallengeDeck({movies,edges:aliasEdges,publicCredits:aliasCredits,secret:'verified-preview-test-key-1234',random:()=>0});
+ const started=game.create();assert.equal(started.state.card.id,'unbearableWeight');
+ const played=game.attempt(started.token,{a:movies[0],b:movies[1],type:'shared',actor:'Jeremy Piven'});
+ assert.equal(played.outcome.status,'satisfied');
+ assert.equal(played.state.connections[0].verifiedCreditProofs.length,2);
+ const {evaluateChallenge}=require('./challenge-deck');
+ assert.equal(evaluateChallenge({id:'unbearableWeight'},{a:movies[2],b:movies[3],aActor:'Jeremy Previn',bActor:'Jeremy Previn'},{usedActors:['Jeremy Piven']}).status,'violated');
+});
