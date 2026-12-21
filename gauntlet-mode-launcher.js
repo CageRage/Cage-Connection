@@ -15,7 +15,7 @@
     b.addEventListener('click',action);return b;
   }
   nav.append(modeLink('The Page of Cage','Play solo or compete with fellow fans. Best on a computer or large tablet; the full board does not display well on phones.',()=>open(),true),modeLink('Caged In','Connect ten assigned Nicolas Cage movies in a single chain.',()=>{window.location.href=gauntlet.href;}),modeLink('The Missing Cage','Endless solo movie connections, perfect for a commute.',()=>{window.location.href=missingUrl();}));
-  title.after(nav);
+  if(!document.querySelector("#ccVisibleGameNav"))title.after(nav);
   title.setAttribute('role','button');title.tabIndex=0;title.setAttribute('aria-haspopup','dialog');title.setAttribute('aria-label','Cage Connection — choose game mode');title.style.cursor='pointer';
   const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','Choose your game');
   dialog.style.cssText='width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);box-sizing:border-box;overflow:auto;margin:auto;border:1px solid #cba355;border-radius:14px;background:linear-gradient(135deg,#372719,#18110d);color:#fff3df;padding:22px;font:20px/1.45 Arial,sans-serif';
