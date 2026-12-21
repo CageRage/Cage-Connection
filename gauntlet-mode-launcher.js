@@ -7,7 +7,7 @@
   if(!title||!target)return;
   let gauntlet;
   try{gauntlet=new URL('/game-mode-preview.html?mode=gauntlet',target);if(gauntlet.protocol!=='https:')return;}catch{return;}
-  const label=document.createElement('span');label.textContent='The Page of Cage · Classic';
+  const label=document.createElement('span');label.textContent='The Page of Cage · Classic ▾';
   label.style.cssText='display:block;color:#f5cb74;font:600 14px/1.3 Arial,sans-serif;text-align:center;letter-spacing:normal;text-transform:none;margin-top:5px';
   title.after(label);
   title.setAttribute('role','button');title.tabIndex=0;title.setAttribute('aria-haspopup','dialog');title.setAttribute('aria-label','Cage Connection — choose game mode');title.style.cursor='pointer';
@@ -24,7 +24,7 @@
     if(action)button.addEventListener('click',action);else{button.disabled=true;button.style.opacity='.6';}
     return button;
   }
-  choices.append(choice('The Page of Cage','Continue the original movie-chain game.',()=>dialog.close()),choice('Caged In','Ten assigned movies. Choose Classic, Advanced or Expert.',()=>{window.location.href=gauntlet.href;}),choice('The Challenge Deck','Coming Soon',null));
+  choices.append(choice('The Page of Cage','Continue the original movie-chain game. Important: The Full Cage Page does not display well on mobile phones. Play on a computer or reasonably sized tablet for the best experience.',()=>dialog.close()),choice('Caged In','Ten assigned movies. Choose Classic, Advanced or Expert.',()=>{window.location.href=gauntlet.href;}),choice('The Missing Cage','Find the missing Nicolas Cage movie and two connecting actors. Play on your phone, tablet or computer.',()=>{window.location.href=new URL('missing-cage-test.html?v=7',window.location.href).href;}),choice('The Challenge Deck','Coming Soon',null));
   const close=document.createElement('button');close.type='button';close.textContent='Close';close.style.cssText='display:block;margin:18px 0 0 auto;padding:10px 16px;border:1px solid #a17a37;border-radius:6px;background:#201912;color:#fff3df;font:inherit';close.onclick=()=>dialog.close();
   dialog.append(choices,close);document.body.append(dialog);
   const open=()=>{if(!dialog.open)dialog.showModal();};
