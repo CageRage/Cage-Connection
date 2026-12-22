@@ -30,15 +30,31 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
 #difficultyDescription { min-height:3em; line-height:1.45; color:#e6d6be; }
 .notice { font-size:14px; color:#cbb99d; line-height:1.4; }
 @media(max-width:480px){ body{padding:14px} .title{font-size:25px} dialog{padding:16px} h1{font-size:23px} footer button{flex:1} }
+#picker{width:min(530px,calc(100% - 22px));padding:16px}
+#picker header{gap:10px;margin-bottom:10px}
+#picker h1{font:700 20px/1.2 Arial,sans-serif}
+#picker h2{font:700 17px/1.3 Arial,sans-serif;margin:0 0 9px}
+#picker button{padding:8px 11px;font-size:15px}
+#picker .choices{gap:7px}
+#picker .choice{padding:11px;min-height:0}
+#picker .choice strong{font:700 17px Arial,sans-serif}
+#picker .choice span{margin-top:4px;font-size:15px}
+#picker footer{gap:7px;margin-top:12px}
+#picker label{font-size:15px;margin:9px 0 4px}
+#picker input,#picker select{padding:7px 9px!important;min-height:36px}
+#picker p{margin:8px 0}
+#picker #difficultyDescription{min-height:0}
+#picker #cagedRulesLink a{font-size:15px!important}
+#picker [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <div class="brand">
-  <div><button class="title" id="title">CAGE CONNECTION</button><span class="mode" id="modeLabel">The Page of Cage · Classic</span></div>
+  <div><button class="title" id="title">CAGE CONNECTION</button><span class="mode" id="modeLabel">Caged In</span></div>
   <button id="newGame">New Game</button>
 </div>
 <dialog id="picker" aria-labelledby="pickerHeading">
-  <header><h1 id="pickerHeading">CHOOSE YOUR GAME</h1><button id="close">Close</button></header>
+  <header><h1 id="pickerHeading">Choose your game</h1><button id="close">Close</button></header>
   <section id="modeStep">
     <div class="choices">
       <button class="choice" data-mode="page" aria-pressed="true"><strong>The Page of Cage</strong><span>The original movie-chain game.</span></button>
@@ -52,10 +68,10 @@ select { width:100%; padding:12px; border:1px solid #a17a37; border-radius:5px; 
     <label for="difficulty">Difficulty</label>
     <select id="difficulty"></select>
     <p id="difficultyDescription" aria-live="polite"></p>
-    <p id="cagedRulesLink"><a href="/caged-in-rules.html" target="_blank" rel="noopener" style="color:#f3cb7a;font-size:18px">Read the complete Classic, Advanced and Expert rules</a></p>
+    <p id="cagedRulesLink"><a href="/caged-in-rules.html" target="_blank" rel="noopener" style="color:#f3cb7a;font-size:18px">Read the complete Classic, Advanced, and Expert rules</a></p>
     <div id="gauntletFormat" hidden><label for="playFormat">Play format</label><select id="playFormat"><option value="solo">Single player</option><option value="shared">Shared board (two players)</option></select><label for="hostName" id="hostNameLabel" hidden>Your name<input id="hostName" maxlength="24" style="display:block;width:100%;margin-top:6px;padding:12px;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"></label></div><p id="startError" role="status"></p>
-    <footer><button id="back">Back</button><button id="preview">Start Caged In</button></footer>
-    <p class="notice">Shared games save automatically, including the assigned movies, verified links, scores and turn.</p>
+    <footer><button id="back">Game selector</button><button id="setupJoin">Join or resume</button><button id="preview">Start Caged In</button></footer>
+    <p class="notice">Shared games save automatically, including the assigned movies, verified links, scores, and turn.</p>
   </section>
   <section id="joinStep" hidden><h2>Join or resume a shared game</h2><label for="savedRooms">Saved games on this device</label><select id="savedRooms"><option value="">Choose a saved game</option></select><label for="joinCode">Room code</label><input id="joinCode" maxlength="6" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="joinName">Your name</label><input id="joinName" maxlength="24" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><p id="joinError" role="status"></p><label for="resumeToken">Private recovery code (only needed on a different device)</label><input id="resumeToken" type="password" maxlength="64" autocomplete="off" style="padding:12px;width:100%;font:inherit;color:#fff3df;background:#18120e;border:1px solid #a17a37;border-radius:5px"><label for="resumeSeat">Resume as</label><select id="resumeSeat"><option value="0">Host</option><option value="1">Player 2</option></select><footer><button id="joinBack">Back</button><button id="resumeShared">Resume saved game</button><button id="joinStart">Join game</button></footer></section>
 </dialog>
@@ -69,7 +85,7 @@ const choose=document.getElementById('modeStep'),level=document.getElementById('
 let selected='page';
 const join=document.getElementById('joinStep');
 const format=document.getElementById('playFormat');
-function showModes(){choose.hidden=false;level.hidden=true;join.hidden=true;}
+function showModes(){document.getElementById("pickerHeading").textContent="Choose your game";choose.hidden=false;level.hidden=true;join.hidden=true;}
 function sharedFormat(){document.getElementById('hostNameLabel').hidden=format.value!=='shared';}
 format.onchange=sharedFormat;
 const tokenKey=code=>'cc-gauntlet-shared-session-'+code;
@@ -94,7 +110,7 @@ function populateSavedRooms(){
   for(let i=0;i<localStorage.length;i++){
     const key=localStorage.key(i),match=key?.match(/^cc-gauntlet-shared-session-([A-F0-9]{6})-([01])$/);
     if(!match)continue;
-    try{const saved=JSON.parse(localStorage.getItem(key));if(!saved.token)continue;list.add(new Option(match[1]+' · '+(saved.difficulty||'Caged In')+' · '+(saved.name||('Player '+(Number(match[2])+1))),match[1]+'-'+match[2]));}catch{}
+    try{const saved=JSON.parse(localStorage.getItem(key));if(!/^[a-f0-9]{48,64}$/.test(saved.token)||Number(saved.seat)!==Number(match[2]))continue;list.add(new Option(match[1]+' · '+(saved.difficulty||'Caged In')+' · '+(saved.name||('Player '+(Number(match[2])+1))),match[1]+'-'+match[2]));}catch{}
   }
 }
 document.getElementById('savedRooms').onchange=event=>{
@@ -102,8 +118,10 @@ document.getElementById('savedRooms').onchange=event=>{
   const [code,seat]=event.target.value.split('-');
   document.getElementById('joinCode').value=code;document.getElementById('resumeSeat').value=seat;document.getElementById('resumeToken').value='';
 };
-document.getElementById('joinShared').onclick=()=>{choose.hidden=true;level.hidden=true;join.hidden=false;populateSavedRooms();document.getElementById('joinCode').focus();};
-document.getElementById('joinBack').onclick=showModes;
+function showJoin(){choose.hidden=true;level.hidden=true;join.hidden=false;populateSavedRooms();document.getElementById('savedRooms').focus();}
+document.getElementById('joinShared').onclick=showJoin;
+document.getElementById('setupJoin').onclick=showJoin;
+document.getElementById('joinBack').onclick=openSetup;
 document.getElementById('resumeShared').onclick=async()=>{
   const button=document.getElementById('resumeShared');button.disabled=true;
   const code=document.getElementById('joinCode').value.trim().toUpperCase(),key=tokenKey(code);
@@ -124,9 +142,10 @@ document.getElementById('joinStart').onclick=async()=>{
     localStorage.removeItem(pending);enterShared(result,token);
   }catch(error){document.getElementById('joinError').textContent=error.message;}finally{button.disabled=false;}
 };
-function open(){showModes();picker.showModal();}
+function open(){showModes();if(!picker.open)picker.showModal();}
+function openSetup(){selected="gauntlet";if(!picker.open)picker.showModal();document.getElementById("next").click();}
 document.getElementById('title').onclick=open;
-document.getElementById('newGame').onclick=open;
+document.getElementById('newGame').onclick=openSetup;
 document.getElementById('close').onclick=()=>picker.close();
 document.getElementById('challengePreview').onclick=()=>location.href='/challenge-deck.html';
 document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
@@ -135,6 +154,7 @@ document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{
 });
 function difficultyDescription(){document.getElementById('difficultyDescription').textContent=modes[selected].descriptions[select.value];}
 document.getElementById('next').onclick=()=>{
+  document.getElementById('pickerHeading').textContent=selected==='gauntlet'?'New Caged In game':'Choose difficulty';
   document.getElementById('selectedMode').textContent=modes[selected].name;
   document.getElementById('cagedRulesLink').hidden=selected!=='gauntlet';
   select.replaceChildren(...Object.keys(CageGameConfig.rules[selected]).map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
@@ -161,7 +181,9 @@ document.getElementById('preview').onclick=async()=>{
 };
 const invited=new URLSearchParams(location.search).get('join');
 if(invited){picker.showModal();choose.hidden=true;level.hidden=true;join.hidden=false;populateSavedRooms();document.getElementById('joinCode').value=invited.toUpperCase();}
-else if(new URLSearchParams(location.search).get('mode')==='gauntlet'){open();document.querySelector('[data-mode="gauntlet"]').click();document.getElementById('next').click();}
+else if(new URLSearchParams(location.search).has('resume')){picker.showModal();showJoin();}
+else if(new URLSearchParams(location.search).get('mode')==='gauntlet'){openSetup();}
+else {open();}
 </script>
 </body>
 </html>
