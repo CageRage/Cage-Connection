@@ -95,9 +95,9 @@
     const main=element('main','ci-theater');main.id='cagedInTheater';
     const header=element('header','ci-marquee');
     header.append(element('div','ci-title','CAGED IN'),element('p','ci-tagline','Ten movies. No escape.'),element('small','ci-umbrella','CAGE CONNECTION'));
-    const quote=element('div','ci-quote-holder');const control=element('nav','ci-controls');
+    const control=element('nav','ci-controls');
     const difficulty=element('span','ci-difficulty');
-    control.append(difficulty,button('Game modes',()=>location.href='/game-mode-preview.html'),button('Rules',()=>window.open('/caged-in-rules.html','_blank','noopener')),button('Verify board',()=>document.getElementById('ccBoardQcOpen')?.click()));
+    control.append(difficulty,button('New Game',()=>location.href='/game-mode-preview.html?mode=gauntlet'),button('Saved games',()=>location.href='/game-mode-preview.html?resume=1'),button('Game selector',()=>location.href='/game-mode-preview.html'),button('Rules',()=>window.open('/caged-in-rules.html','_blank','noopener')),button('Verify board',()=>document.getElementById('ccBoardQcOpen')?.click()));
     if(new URLSearchParams(location.search).has('shared')){
       control.append(button('Copy invite',()=>[...document.querySelectorAll('.cc-gauntlet-nav')].find(b=>b.textContent==='Copy invite')?.click()),button('Skip turn',()=>[...document.querySelectorAll('#toolbar .top-action-grid button')].find(b=>b.textContent.trim()==='Skip')?.click()));
     }else control.append(button('New puzzle',()=>document.getElementById('mainStartFreshButton')?.click()),button('Bonus',()=>[...document.querySelectorAll('#toolbar .top-action-grid button')].find(b=>b.textContent.trim()==='Bonus')?.click()));
@@ -109,10 +109,8 @@
     const report=element('section','ci-section ci-report');report.append(element('h2','','Report Connection'),element('p','ci-hint','Select a connection indicator between neighboring movies. The existing cast referee checks each submission.'));
     const overlay=document.getElementById('connectionOverlay');if(overlay){report.append(overlay);document.getElementById('connectionDialog')?.setAttribute('aria-modal','false');}
     const footer=element('footer','ci-progress');const movies=element('span'),links=element('span'),progress=element('progress');footer.append(movies,progress,links);
-    const details=element('dialog','ci-details');main.append(header,quote,control,score,assigned,chainSection,report,footer,details);
+    const details=element('dialog','ci-details');main.append(header,control,score,assigned,chainSection,report,footer,details);
     const toolbar=document.getElementById('toolbar');toolbar.before(main);document.body.classList.add('ci-theater-active');
-    function moveQuote(){const existing=document.querySelector('.cage-quote-panel');if(existing&&existing.parentElement!==quote){quote.append(existing);existing.classList.remove('cc-below-board');existing.classList.add('ci-theater-quote');}}
-    moveQuote();document.addEventListener('DOMContentLoaded',moveQuote,{once:true});window.addEventListener('resize',()=>requestAnimationFrame(moveQuote));
     // Keep the original tools menu, including its evidence export and recovery dialog, available.
     const tools=document.querySelector('details.tools-menu');if(tools)control.append(tools);
     return {main,roster,chain,report,details,message,movies,links,progress,difficulty,score,remove,nextStep};
