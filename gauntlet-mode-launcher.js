@@ -10,7 +10,7 @@
   const nav=document.createElement('span');nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Cage Connection games');nav.style.cssText='display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:7px;width:100%;max-width:220px;letter-spacing:normal;text-transform:none';
   const missingUrl=()=>new URL('missing-cage-test.html?v=8.6',window.location.href).href;
   function modeLink(name,description,action,current=false){
-    const b=document.createElement('button');b.type='button';b.textContent=name;b.title=description;b.style.cssText='display:block;width:100%;min-height:28px;padding:4px 6px;border:1px solid '+(current?'#cba355':'#756348')+';border-radius:4px;background:'+(current?'#49341d':'#1d1813')+';color:#f5dfb7;font:600 13px/1.25 Arial,sans-serif;text-align:center;cursor:pointer;letter-spacing:normal;text-transform:none';
+    const b=document.createElement('button');b.type='button';b.textContent=name;b.title=description;b.style.cssText='display:block;width:100%;min-height:28px;padding:4px 6px;border:1px solid '+(current?'#cba355':'#756348')+';border-radius:4px;background:'+(current?'#49341d':'#1d1813')+';color:#f5dfb7;font:700 11px/1.3 Arial,sans-serif;letter-spacing:.065em;text-align:center;cursor:pointer;letter-spacing:normal;text-transform:none';
     if(current)b.setAttribute('aria-current','page');
     b.addEventListener('click',action);return b;
   }
@@ -24,7 +24,7 @@
   const choices=document.createElement('div');choices.style.cssText='display:grid;gap:12px';
   function choice(name,description,action,warning){
     const button=document.createElement('button');button.type='button';button.style.cssText='display:block;width:100%;text-align:left;padding:10px;border:1px solid #a17a37;border-radius:6px;background:#201912;color:#fff3df;font:inherit';
-    const label=document.createElement('strong');label.textContent=name;label.style.cssText='display:block;font:700 18px Georgia,serif;color:#f5cb74';
+    const label=document.createElement('strong');label.textContent=name;label.style.cssText='display:block;font:700 11px/1.3 Arial,sans-serif;letter-spacing:.065em;text-transform:uppercase;color:#d8b96f';
     const text=document.createElement('span');text.textContent=description;text.style.cssText='display:block;font-size:15px;margin-top:4px';
     button.append(label,text);
     if(warning){const note=document.createElement('span');note.textContent=warning;note.style.cssText='display:block;margin-top:10px;color:#f5cb74;font:600 16px/1.4 Arial,sans-serif';button.append(note);}
