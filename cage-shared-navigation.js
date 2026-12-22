@@ -4,7 +4,7 @@
 (function(root){
   'use strict';
   const PAGE='https://cagerage.github.io/Cage-Connection/';
-  const CAGED='https://cage-gauntlet-durable-preview-1090463742722.us-central1.run.app/game-mode-preview.html?mode=gauntlet';
+  const CAGED='https://cage-gauntlet-durable-preview-1090463742722.us-central1.run.app/game-mode-preview.html?resume=1';
   const MISSING=PAGE+'missing-cage-test.html?v=8.6';
   const destinations=[
     {id:'page',name:'The Page of Cage',href:PAGE},
