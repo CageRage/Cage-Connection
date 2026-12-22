@@ -54,6 +54,7 @@
     if(!section){section=document.createElement('section');section.id='ccSoloSavedGames';joinStep.prepend(section);}
     section.replaceChildren();
     const heading=document.createElement('h2');heading.textContent='Saved solo games';section.append(heading);
+    const start=document.createElement('button');start.type='button';start.textContent='New Game';start.onclick=()=>openSetup();section.append(start);
     const keys=[];
     for(const d of difficulties)if(valid(read(prefix+d),d))keys.push({key:prefix+d,d,archived:false});
     for(let i=0;i<localStorage.length;i++){
