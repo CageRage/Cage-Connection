@@ -57,7 +57,7 @@
   window.addEventListener('resize',()=>requestAnimationFrame(positionQuote));
   new MutationObserver(()=>positionQuote()).observe(document.body,{childList:true,subtree:true});
   const rulesLink=document.createElement('button');
-  rulesLink.type='button';rulesLink.textContent='Caged In Rules — Classic, Advanced & Expert';
+  rulesLink.type='button';rulesLink.textContent='Caged In Rules — Classic, Advanced, and Expert';
   rulesLink.onclick=()=>window.open('/caged-in-rules.html','_blank','noopener');
   const toolsMenu=document.querySelector('.tools-menu-panel');toolsMenu?.prepend(rulesLink);
   const phoneArrange=document.createElement('button');
@@ -87,7 +87,7 @@
   modePicker.className='cc-gauntlet-nav';
   modePicker.textContent="Game modes";
   modePicker.style.cssText="display:block;margin:7px auto;padding:6px 10px;border:1px solid #a17a37;border-radius:5px;background:#201912;color:#f5cb74;font:600 15px Arial,sans-serif";
-  modePicker.onclick=()=>location.href="/game-mode-preview.html";
+  modePicker.onclick=()=>location.href="/game-mode-preview.html?mode=gauntlet";
   brand?.append(modePicker);
   const orderButton=modePicker.cloneNode(false);
   orderButton.textContent="Assigned order";
