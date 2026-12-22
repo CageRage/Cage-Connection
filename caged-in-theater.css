@@ -40,3 +40,6 @@ body.ci-theater-active #toolbar,body.ci-theater-active #boardShell,body.ci-theat
 .ci-theater .ci-next-required{border:2px solid #ffe29b;background:#583c20;color:#fff4d9;box-shadow:0 0 13px #e7b75d88}
 .ci-next-label{font-weight:700;color:#ffe5ac;font-size:13px}
 @media(max-width:720px){.ci-next-step{font-size:16px;padding:8px}.ci-next-label{font-size:12px}.ci-theater .ci-next-required{flex-wrap:wrap}}
+
+body.cc-gauntlet-prototype .cage-quote-panel,body.ci-theater-active .cage-quote-panel{display:none!important}
+@media(min-width:721px){.ci-theater{padding-top:8px}.ci-marquee{padding:15px 18px;margin-bottom:5px}.ci-controls{margin:5px 0;gap:6px}.ci-score{margin:3px 0 6px}.ci-section{margin:7px 0;padding:11px}.ci-next-step{margin-bottom:7px;padding:6px 9px}.ci-roster-card .ci-movie img{width:100%;height:auto;aspect-ratio:2/3;object-fit:contain;max-height:clamp(110px,20vh,170px)}.ci-card-title.ci-compact{font-size:14px}}
