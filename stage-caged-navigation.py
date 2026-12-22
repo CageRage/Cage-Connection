@@ -64,6 +64,15 @@ g = once(g,old,new)
 h = once(h, '<script src="gauntlet-prototype.js" defer></script>',
     '<script src="gauntlet-prototype.js?v=navigation-1" defer></script>')
 
-for f,s in ((picker,p),(theater,t),(prototype,g),(index,h)):
+css = pub / "caged-in-theater.css"
+style=css.read_text()
+style += """
+/* Compact the existing theater marquee; shared navigation uses landing-page styles. */
+.ci-theater .ci-marquee{padding:8px 12px;margin-bottom:4px}
+.ci-theater .ci-title{font-size:clamp(28px,4vw,42px)}
+.ci-theater .ci-tagline{font-size:15px;margin:2px 0}
+.ci-theater .ci-umbrella{font-size:11px}
+"""
+for f,s in ((picker,p),(theater,t),(prototype,g),(index,h),(css,style)):
     f.write_text(s)
 print("Caged In navigation and same-device recovery anchors updated in candidate only.")
