@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {mount,destinations}=require('./cage-shared-navigation.js');
+const {mount,destinations,css}=require('./cage-shared-navigation.js');
 function fixture(){
   class E {
     constructor(tag,doc){this.tagName=tag;this.ownerDocument=doc;this.children=[];this.attrs={};this.events={};}
@@ -23,10 +23,15 @@ for(const mode of ['page','gauntlet','missing'])test(mode+' gets consistent menu
   assert.equal(nav.children[0].children.length,3);
   assert.equal(nav.children[0].children.filter(x=>x.attrs['aria-current']==='page').length,1);
   assert.equal(nav.children[0].children[1].href,'https://example.test/preview');
-  assert.deepEqual(nav.children[1].children.map(x=>x.textContent),['New Game','Resume Game','Saved Games','Rules']);
-  for(const button of nav.children[1].children)button.events.click();
-  assert.deepEqual(calls,['newGame','resume','saved','rules']);
+  assert.equal(nav.children.length,1,'no duplicate management row');
   nav.children[0].children.find(x=>x.attrs['aria-current']).events.click({preventDefault(){}});
   assert.equal(calls.at(-1),'resume');
   assert.equal(mount({mode,host,actions}),null);
+});
+
+
+test('navigation stays vertical and left-aligned at desktop and mobile widths',()=>{
+  assert.match(css,/#ccSharedGameControls nav\{[^}]*flex-direction:column/);
+  assert.doesNotMatch(css,/flex-direction:row/);
+  assert.match(css,/\.ccSharedTop\{display:grid/);
 });
