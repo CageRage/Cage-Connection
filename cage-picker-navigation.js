@@ -54,7 +54,6 @@
     if(!section){section=document.createElement('section');section.id='ccSoloSavedGames';joinStep.prepend(section);}
     section.replaceChildren();
     const heading=document.createElement('h2');heading.textContent='Saved solo games';section.append(heading);
-    const start=document.createElement('button');start.type='button';start.textContent='New Game';start.onclick=()=>openSetup();section.append(start);
     const keys=[];
     for(const d of difficulties)if(valid(read(prefix+d),d))keys.push({key:prefix+d,d,archived:false});
     for(let i=0;i<localStorage.length;i++){
@@ -88,12 +87,17 @@
     $('pickerHeading').textContent='Resume or select a saved game';
   }
   $('missingChoice').onclick=()=>location.href='https://cagerage.github.io/Cage-Connection/missing-cage-test.html?v=8.6';
-  const nav=window.CageSharedNavigation.mount({mode:'gauntlet',host:document.querySelector('.brand'),actions:{
-    newGame:()=>openSetup(),resume:showSaved,saved:showSaved,rules:()=>window.open('/caged-in-rules.html','_blank','noopener')
-  }});
-  if(nav)$('newGame').hidden=true;
+  const brand=document.querySelector('.brand');
+  if(brand){
+    const side=document.createElement('div');side.className='ccSharedSide';
+    brand.classList.add('ccSharedPicker');brand.prepend(side);
+    window.CageSharedNavigation.mount({mode:'gauntlet',host:side,actions:{resume:showSaved}});
+    const manage=$('newGame');manage.hidden=false;manage.classList.add('ccSharedUtility');
+    manage.textContent='New / Join Game';side.append(manage);
+  }
   for(const id of ['joinShared','setupJoin']){
     $(id).addEventListener('click',addSoloGames);
   }
   if(new URLSearchParams(location.search).has('resume')||new URLSearchParams(location.search).has('join'))addSoloGames();
 })();
+
