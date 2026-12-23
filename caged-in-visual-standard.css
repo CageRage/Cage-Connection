@@ -1,0 +1,147 @@
+/* Caged In only. Keep theater artwork, board geometry, and game state intact. */
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) {
+  --ci-ui-title:#FFDB8C;
+  --ci-ui-gold:#D8B96F;
+  --ci-ui-white:#F8FBFF;
+  --ci-ui-button:#29394E;
+  --ci-ui-border:#8BACCF;
+  --ci-ui-ink:#1A2430;
+  --ci-ui-radius:6px;
+  color:var(--ci-ui-white)!important;
+  font-family:Arial,sans-serif!important;
+}
+body.ci-theater-active #cagedInTheater .ci-title,
+html[data-cc-caged-ui="picker"] body #title,
+html[data-cc-caged-ui="picker"] body #pickerHeading,
+html[data-cc-caged-ui="rules"] body h1 {
+  font:700 34px/1.15 Georgia,"Times New Roman",serif!important;
+  color:var(--ci-ui-title)!important;
+  letter-spacing:0!important;
+  text-shadow:0 2px 3px #000!important;
+}
+@media(max-width:720px){
+  body.ci-theater-active #cagedInTheater .ci-title,
+  html[data-cc-caged-ui="picker"] body #title,
+  html[data-cc-caged-ui="picker"] body #pickerHeading,
+  html[data-cc-caged-ui="rules"] body h1 {
+    font-size:clamp(22px,5vw,34px)!important;
+    overflow-wrap:anywhere;
+  }
+}
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) :is(h2,h3,label,.ci-difficulty,.ci-umbrella,.ci-score,.ci-progress,.ci-next-step,.ci-connector-num,.ci-connector-status,.ci-next-label,.ci-roster-number,.ci-slot-number,.mode,#selectedMode) {
+  color:var(--ci-ui-gold)!important;
+}
+body.ci-theater-active #cagedInTheater :is(h2,.ci-difficulty,.ci-umbrella,.ci-score,.ci-progress,.ci-next-label,.ci-connector-num,.ci-connector-status) ,
+html[data-cc-caged-ui] body :is(h2,h3,label,.mode,#selectedMode,#ccPickerSaved summary) {
+  font:700 11px/1.3 Arial,sans-serif!important;
+  letter-spacing:.065em!important;
+  text-transform:uppercase;
+}
+body.ci-theater-active #cagedInTheater :is(.ci-tagline,.ci-message,.ci-hint,.ci-card-title,.ci-connector-text), 
+html[data-cc-caged-ui] body :is(p,li,.choice span) {
+  color:var(--ci-ui-white)!important;
+}
+/* Game cards are buttons too, but keep film titles legible and their geometry. */
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) :is(button,summary,[role="button"]),
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) #ccSharedGameControls a,
+body.ci-theater-active #cagedInTheater :is(button,summary),
+body.ci-theater-active #cagedInTheater #connectionDialog button,
+html[data-cc-caged-ui="picker"] body #picker button {
+  background:var(--ci-ui-button)!important;
+  color:var(--ci-ui-white)!important;
+  border:1px solid var(--ci-ui-border)!important;
+  border-radius:var(--ci-ui-radius)!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+  font:700 11px/1.3 Arial,sans-serif!important;
+  letter-spacing:.065em!important;
+  text-transform:uppercase;
+}
+html[data-cc-caged-ui="picker"] body #title {
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  text-transform:none;
+}
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) #ccSharedGameControls .ccPhoneFriendly,
+html[data-cc-caged-ui="picker"] body #picker .choice span {
+  color:var(--ci-ui-white)!important;
+  font:400 11px/1.3 Arial,sans-serif!important;
+  letter-spacing:normal!important;
+  text-transform:none;
+}
+html[data-cc-caged-ui="picker"] body #picker .choice strong {
+  font:700 11px/1.3 Arial,sans-serif!important;
+  letter-spacing:.065em!important;
+  color:inherit!important;
+}
+body.ci-theater-active #cagedInTheater :is(.ci-roster-card,.ci-slot) {
+  text-transform:none;
+  letter-spacing:normal!important;
+}
+body.ci-theater-active #cagedInTheater :is(.ci-slot:not(.ci-filled),.ci-connector:not(.ci-saved):not(.ci-next-required)) {
+  border-style:dashed!important;
+}
+body.ci-theater-active #cagedInTheater :is(.ci-slot-number,.ci-roster-number) {
+  background:var(--ci-ui-ink)!important;
+  border-color:var(--ci-ui-border)!important;
+}
+body.ci-theater-active #cagedInTheater :is(.ci-next-step,.ci-progress,.tools-menu-panel,#connectionDialog,.ci-details),
+html[data-cc-caged-ui="picker"] body #picker {
+  border-color:var(--ci-ui-border)!important;
+  border-radius:var(--ci-ui-radius)!important;
+}
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea),
+body.ci-theater-active #cagedInTheater #connectionDialog :is(input,select),
+html[data-cc-caged-ui="picker"] body #picker :is(input,select) {
+  color:var(--ci-ui-white)!important;
+  background:var(--ci-ui-ink)!important;
+  border:1px solid var(--ci-ui-border)!important;
+  border-radius:var(--ci-ui-radius)!important;
+  font:400 16px/1.3 Arial,sans-serif!important;
+}
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) #ccSharedGameControls a[aria-current],
+body.ci-theater-active #cagedInTheater :is(.ci-chosen,.ci-next-movie,.ci-next-required,.ci-selected-link,.ci-saved),
+body.ci-theater-active #cagedInTheater #connectionDialog button.selected,
+html[data-cc-caged-ui="picker"] body #picker :is(.choice[aria-pressed="true"],button.selected),
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) :is(button[aria-pressed="true"],[role="button"][aria-selected="true"]) {
+  border:2px solid var(--ci-ui-gold)!important;
+  color:var(--ci-ui-gold)!important;
+}
+body.ci-theater-active #cagedInTheater .ci-next-required {background:#37587D!important}
+body.ci-theater-active #cagedInTheater .ci-next-movie {opacity:1!important}
+body.ci-theater-active #cagedInTheater :is(.ci-next-required,.ci-selected-link) {outline:2px solid var(--ci-ui-gold)!important;outline-offset:1px}
+body.ci-theater-active #cagedInTheater .ci-next-step {border-color:var(--ci-ui-gold)!important;background:var(--ci-ui-ink)!important}
+body.ci-theater-active #cagedInTheater .ci-review {border-color:#D8B96F!important}
+body.ci-theater-active #cagedInTheater .ci-invalid {border-color:#EE665D!important}
+body.ci-theater-active #cagedInTheater #connectionDialog #connectionSaveBtn,
+html[data-cc-caged-ui="picker"] body #picker :is(#preview,#joinStart,#resumeShared) {
+  background:var(--ci-ui-gold)!important;
+  border:1px solid var(--ci-ui-title)!important;
+  color:var(--ci-ui-ink)!important;
+}
+:is(body.ci-theater-active,html[data-cc-caged-ui] body) :is(button,summary,a,input,select,textarea):focus-visible {
+  outline:2px solid var(--ci-ui-title)!important;
+  outline-offset:2px!important;
+}
+@media(max-width:720px){
+  html[data-cc-caged-ui="picker"] body #picker button,
+  body.ci-theater-active #cagedInTheater :is(button,summary) {min-height:44px}
+}
+body.ci-theater-active #cagedInTheater #connectionDialogTitle {
+  color:var(--ci-ui-gold)!important;
+  font:700 11px/1.3 Arial,sans-serif!important;
+  letter-spacing:.065em!important;
+}
+body.ci-theater-active #cagedInTheater .ci-tagline {
+  font:400 14px/1.3 Arial,sans-serif!important;
+}
+html[data-cc-caged-ui="picker"] body #picker,
+body.ci-theater-active #cagedInTheater :is(#connectionDialog,.ci-details) {
+  color:var(--ci-ui-white)!important;
+  font-family:Arial,sans-serif!important;
+}
+html[data-cc-caged-ui] body a:not([aria-current]):not(#ccSharedGameControls a),
+body.ci-theater-active #cagedInTheater .ci-details a {
+  color:var(--ci-ui-gold)!important;
+}
