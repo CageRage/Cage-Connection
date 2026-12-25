@@ -1206,6 +1206,11 @@
     const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
     if(!Object.keys(updates).length)return 0;
     await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
+    if(confirmationRoom()?.ref!==room.ref||confirmationRoom()?.uid!==room.uid)throw Error('Evidence was saved to the original room; reopen verification in your current room.');
+    if(sharedRoom?.ref===room.ref){
+      for(const [entryId,record] of Object.entries(updates))sharedCredits.set(record.key,{source:record.source,entryId,own:true});
+      if(autoRoomRef===room.ref)autoRoomCredits=Promise.resolve(sharedCredits);
+    }
     retainPermanentCredits(Object.values(updates).map(r=>[r.key,r.source]));
     await loadCreditLibrary(room,new Map(Object.values(updates).map(r=>[r.key,r.source])));
     return Object.keys(updates).length;
@@ -1311,8 +1316,8 @@
         }))
       },
       castReview: report.results.map(({id,label,checks}) => ({
-        id,label,checks:checks.map(({production,actor,status,source,qualifiers}) => ({
-          production,actor,status,source,qualifiers
+        id,label,checks:checks.map(({production,actor,status,source,qualifiers,key,documented,reviewSource}) => ({
+          production,actor,status,source,qualifiers,key,documented,reviewSource
         }))
       }))
     };
