@@ -1494,6 +1494,27 @@
   document.addEventListener('change',e=>{
     if(overlay?.contains(e.target)&&e.target.matches('[data-qc-import]'))void importEvidenceFile(e.target);
   });
+  // Bind a research run to its original room; never save into a different room.
+  window.ccBoardQcEvidenceWriter=()=>{
+    const room=confirmationRoom();
+    return async confirmations=>{
+      const current=confirmationRoom();
+      if(current?.ref!==room?.ref||current?.uid!==room?.uid||
+        (!room&&typeof remoteRoomRef!=='undefined'&&remoteRoomRef))throw Error('The room changed.');
+      if(room)return importRoomEvidence({confirmations});
+      const eligible=new Set(verifyConnections().results.flatMap(link=>link.checks)
+        .filter(check=>check.key&&!check.documented&&!check.reviewSource&&['review','unverified'].includes(check.status)).map(check=>check.key));
+      const records=readConfirmations(),accepted=new Map();
+      for(const record of confirmations){
+        const source=creditSource(record.source);
+        if(eligible.has(record.key)&&source&&source.length<=2048)accepted.set(record.key,source);
+      }
+      for(const [key,source] of accepted)records.set(key,source);
+      localStorage.setItem(confirmationStorageKey,JSON.stringify([...records]));
+      retainPermanentCredits(accepted);
+      return accepted.size;
+    };
+  };
   window.ccBoardQcImportRoomEvidence=importRoomEvidence;
   window.ccBoardQcWinAssessment=()=>boardWinAssessment(scan(),verifyConnections());
   window.ccOpenBoardQc=openQc;
