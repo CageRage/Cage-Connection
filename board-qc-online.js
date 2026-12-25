@@ -187,6 +187,7 @@
         return;
       }
       if(!holder.isConnected||activeHolder!==holder)return;
+      const saveEvidence=window.ccBoardQcEvidenceWriter();
       const checks=window.ccBoardQcVerifyConnections().results
          .flatMap(r=>r.checks.filter(x=>['review','unverified'].includes(x.status)&&x.production!=='Game rule'&&x.key&&!x.documented&&!x.reviewSource)
           .map(x=>{
@@ -229,7 +230,7 @@
         }
         if(evidence.length){
           try{
-            saved+=await window.ccBoardQcImportRoomEvidence({confirmations:evidence.splice(0)});
+            saved+=await saveEvidence(evidence.splice(0));
           }catch(error){
             summary.textContent='Cast matches found, but saving stopped: '+(error.message||error)+'. Reopen verification and retry.';
             return;
@@ -238,7 +239,7 @@
         if(bi<batches.length-1)await new Promise(resolve=>setTimeout(resolve,550));
       }
       const remaining=unique.length-verified;
-      summary.textContent='Online check finished. '+verified+' cast credits matched; '+saved+' new confirmations saved to the room. '+remaining+' lookups were inconclusive. Close and reopen Verify the Entire Board to refresh the counts.';
+      summary.textContent='Online check finished. '+verified+' cast credits matched; '+saved+' new confirmations saved. '+remaining+' lookups were inconclusive. Close and reopen Verify the Entire Board to refresh the counts.';
     }finally{if(activeHolder===holder)activeHolder=null;button.disabled=false;}
   }
   document.addEventListener('click',e=>{
