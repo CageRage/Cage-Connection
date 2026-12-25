@@ -1206,6 +1206,11 @@
     const updates=Object.fromEntries(records.filter(([,record])=>currentKeys.has(record.key)));
     if(!Object.keys(updates).length)return 0;
     await withFirebaseTimeout(room.ref.child('qcCreditConfirmations').child(room.uid).update(updates));
+    if(confirmationRoom()?.ref!==room.ref||confirmationRoom()?.uid!==room.uid)throw Error('Evidence was saved to the original room; reopen verification in your current room.');
+    if(sharedRoom?.ref===room.ref){
+      for(const [entryId,record] of Object.entries(updates))sharedCredits.set(record.key,{source:record.source,entryId,own:true});
+      if(autoRoomRef===room.ref)autoRoomCredits=Promise.resolve(sharedCredits);
+    }
     retainPermanentCredits(Object.values(updates).map(r=>[r.key,r.source]));
     await loadCreditLibrary(room,new Map(Object.values(updates).map(r=>[r.key,r.source])));
     return Object.keys(updates).length;
@@ -1311,8 +1316,8 @@
         }))
       },
       castReview: report.results.map(({id,label,checks}) => ({
-        id,label,checks:checks.map(({production,actor,status,source,qualifiers}) => ({
-          production,actor,status,source,qualifiers
+        id,label,checks:checks.map(({production,actor,status,source,qualifiers,key,documented,reviewSource}) => ({
+          production,actor,status,source,qualifiers,key,documented,reviewSource
         }))
       }))
     };
@@ -1489,6 +1494,27 @@
   document.addEventListener('change',e=>{
     if(overlay?.contains(e.target)&&e.target.matches('[data-qc-import]'))void importEvidenceFile(e.target);
   });
+  // Bind a research run to its original room; never save into a different room.
+  window.ccBoardQcEvidenceWriter=()=>{
+    const room=confirmationRoom();
+    return async confirmations=>{
+      const current=confirmationRoom();
+      if(current?.ref!==room?.ref||current?.uid!==room?.uid||
+        (!room&&typeof remoteRoomRef!=='undefined'&&remoteRoomRef))throw Error('The room changed.');
+      if(room)return importRoomEvidence({confirmations});
+      const eligible=new Set(verifyConnections().results.flatMap(link=>link.checks)
+        .filter(check=>check.key&&!check.documented&&!check.reviewSource&&['review','unverified'].includes(check.status)).map(check=>check.key));
+      const records=readConfirmations(),accepted=new Map();
+      for(const record of confirmations){
+        const source=creditSource(record.source);
+        if(eligible.has(record.key)&&source&&source.length<=2048)accepted.set(record.key,source);
+      }
+      for(const [key,source] of accepted)records.set(key,source);
+      localStorage.setItem(confirmationStorageKey,JSON.stringify([...records]));
+      retainPermanentCredits(accepted);
+      return accepted.size;
+    };
+  };
   window.ccBoardQcImportRoomEvidence=importRoomEvidence;
   window.ccBoardQcWinAssessment=()=>boardWinAssessment(scan(),verifyConnections());
   window.ccOpenBoardQc=openQc;

@@ -187,13 +187,18 @@
         return;
       }
       if(!holder.isConnected||activeHolder!==holder)return;
+      const saveEvidence=window.ccBoardQcEvidenceWriter();
       const checks=window.ccBoardQcVerifyConnections().results
-        .flatMap(r=>r.checks.filter(x=>['review','unverified'].includes(x.status)&&x.production!=='Game rule')
-          .map(x=>({connection:r.label,production:x.production,actor:x.actor})));
-      const unique=[...new Map(checks.map(x=>[norm(x.production)+'|'+norm(x.actor),x])).values()];
+         .flatMap(r=>r.checks.filter(x=>['review','unverified'].includes(x.status)&&x.production!=='Game rule'&&x.key&&!x.documented&&!x.reviewSource)
+          .map(x=>{
+            const tuple=JSON.parse(x.key);
+            const bridge=tuple[5]!=='shared'&&[1,2].includes(tuple[7]);
+            return {key:x.key,connection:r.label,production:x.production,actor:x.actor,year:bridge?tuple[12]:undefined,type:bridge?tuple[11]:undefined};
+          }));
+      const unique=[...new Map(checks.map(x=>[x.key,x])).values()];
       if(!unique.length){holder.textContent='No unresolved cast appearances need online research.';return;}
-      const cached=new Map();
-      let verified=0,open=0;
+      let verified=0,open=0,saved=0;
+      const evidence=[];
       // Small batches protect the public API from bursts and avoid hitting rate limits.
       const batches=[];
       for(let i=0;i<unique.length;i+=8)batches.push(unique.slice(i,i+8));
@@ -203,10 +208,11 @@
       for(let bi=0;bi<batches.length;bi++){
         for(const item of batches[bi]){
           if(!holder.isConnected||activeHolder!==holder)return;
-          summary.textContent='Checking Wikipedia cast sections: '+(verified+open)+' of '+unique.length+' completed…';
-          const source=await sourceFor(item.production, cached);
+          summary.textContent='Checking public cast sources: '+(verified+open)+' of '+unique.length+' completed · '+saved+' saved…';
+          const url=await window.ccLookupLiveCastCredit({title:item.production,actor:window.ccCanonicalActorName?.(item.actor)||item.actor,year:item.year,type:item.type});
           if(!holder.isConnected||activeHolder!==holder)return;
-          const positive=source.status==='source'&&hasCastCredit(source.cast,item.actor);
+          const positive=Boolean(url);
+          const source={url};
           const entry=document.createElement('p');
           const marker=document.createElement('strong');
           marker.textContent=positive?'Source match: ':'Still needs review: ';
@@ -214,18 +220,26 @@
           entry.appendChild(marker);
           entry.appendChild(document.createTextNode(item.actor+' — '+item.production+'. '));
           if(source.url){
-            const a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Wikipedia source';a.style.color='#f0c776';entry.appendChild(a);
+            const a=document.createElement('a');a.href=source.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Cast source';a.style.color='#f0c776';entry.appendChild(a);
           }
           if(!positive){
-            const note=source.status==='source'?'No explicit actor-to-role entry matched; the credit may still be valid.':(source.reason||'No matching source');
+            const note='No matching source; the credit may still be valid.';
             entry.appendChild(document.createTextNode(' ('+note+')'));open++;
-          }else verified++;
+          }else {verified++;evidence.push({key:item.key,source:url});}
           results.appendChild(entry);
+        }
+        if(evidence.length){
+          try{
+            saved+=await saveEvidence(evidence.splice(0));
+          }catch(error){
+            summary.textContent='Cast matches found, but saving stopped: '+(error.message||error)+'. Reopen verification and retry.';
+            return;
+          }
         }
         if(bi<batches.length-1)await new Promise(resolve=>setTimeout(resolve,550));
       }
       const remaining=unique.length-verified;
-      summary.textContent='Online check finished. '+verified+' cast credits matched. '+remaining+' still need review.'+(remaining?' A win is not confirmed by this lookup.':' Review the board findings for structural or rule issues.');
+      summary.textContent='Online check finished. '+verified+' cast credits matched; '+saved+' new confirmations saved. '+remaining+' lookups were inconclusive. Close and reopen Verify the Entire Board to refresh the counts.';
     }finally{if(activeHolder===holder)activeHolder=null;button.disabled=false;}
   }
   document.addEventListener('click',e=>{
